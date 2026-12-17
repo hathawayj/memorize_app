@@ -28,7 +28,7 @@ targets:
         UIAppFonts: [SortsMillGoudy-Regular.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
-          - CFBundleURLName: com.hathawayj.memoryverse
+          - CFBundleURLName: io.hathawayj.memoryverse
             CFBundleURLSchemes: [memoryverse]
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
@@ -36,13 +36,13 @@ targets:
     entitlements:
       path: MemoryVerse/MemoryVerse.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.hathawayj.memoryverse]
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.hathawayj.memoryverse]
+        com.apple.security.application-groups: [group.io.hathawayj.memoryverse]
+        com.apple.developer.icloud-container-identifiers: [iCloud.io.hathawayj.memoryverse]
         com.apple.developer.icloud-services: [CloudKit]
         aps-environment: development
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hathawayj.memoryverse
+        PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
@@ -64,10 +64,10 @@ targets:
     entitlements:
       path: MemoryVerseWidgets/MemoryVerseWidgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.hathawayj.memoryverse]
+        com.apple.security.application-groups: [group.io.hathawayj.memoryverse]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hathawayj.memoryverse.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.widgets
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
 schemes:

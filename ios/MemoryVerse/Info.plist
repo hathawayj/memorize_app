@@ -22,7 +22,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.hathawayj.memoryverse</string>
+			<string>io.hathawayj.memoryverse</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>memoryverse</string>

@@ -7,7 +7,7 @@ import UIKit
 @MainActor
 final class CloudSync: ObservableObject {
     static let shared = CloudSync()
-    static let containerID = "iCloud.com.hathawayj.memoryverse"
+    static let containerID = "iCloud.io.hathawayj.memoryverse"
 
     enum Status: Equatable {
         case starting, noAccount, ready, syncing, failed(String)

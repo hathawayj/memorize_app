@@ -3,7 +3,7 @@ import WidgetKit
 
 /// One JSON file in the shared App Group container. The app and the widgets both read and write it.
 enum Persistence {
-    static let groupID = "group.com.hathawayj.memoryverse"
+    static let groupID = "group.io.hathawayj.memoryverse"
 
     static var url: URL {
         let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)

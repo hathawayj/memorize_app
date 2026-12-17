@@ -13,7 +13,7 @@ open MemoryVerse.xcodeproj     # pick an iPhone simulator, press Run
 
 Launch arguments (Scheme → Run → Arguments) for quick looks: `-sampleData` fills a year of simulated history, `-tab box` opens a tab (`hand`, `box`, `quiz`, `library`), `-widgetGallery` shows every widget layout inside the app.
 
-To run on a device, set your Team under Signing & Capabilities for both targets. The App Group `group.com.hathawayj.memoryverse` must be available to your team (change it in `project.yml`, `Shared/Store.swift` if you use another id).
+To run on a device, set your Team under Signing & Capabilities for both targets. The App Group `group.io.hathawayj.memoryverse` must be available to your team (change it in `project.yml`, `Shared/Store.swift` if you use another id).
 
 ## What is here
 
