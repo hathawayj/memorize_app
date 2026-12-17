@@ -232,7 +232,7 @@ struct CreateShareSheet: View {
         Task {
             defer { working = false }
             do { pending = try await cloud.createShare(level: level, label: label.trimmingCharacters(in: .whitespaces), live: live, only: only) }
-            catch { self.error = "Could not create the invitation: \(error.localizedDescription)" }
+            catch { let code = (error as? CKError).map { " (CloudKit \($0.code.rawValue))" } ?? ""; self.error = "Could not create the invitation: \(error.localizedDescription)\(code)" }
         }
     }
 }

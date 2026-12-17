@@ -141,7 +141,20 @@ final class CloudSync: ObservableObject {
 
     /// Publishes a snapshot and creates the CloudKit share. The caller presents the system invitation sheet.
     func createShare(level: ShareLevel, label: String, live: Bool, only: Set<String>? = nil) async throws -> CKShare {
+        try await withThrowingTaskGroup(of: CKShare.self) { group in
+            group.addTask { try await self.createShareNow(level: level, label: label, live: live, only: only) }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 30_000_000_000)
+                throw NSError(domain: "MemoryVerse", code: 1, userInfo: [NSLocalizedDescriptionKey: "iCloud did not answer in 30 seconds. Check that this phone is signed in to iCloud with a connection, and that the iCloud schema has been deployed to Production if this is a TestFlight build."])
+            }
+            defer { group.cancelAll() }
+            return try await group.next()!
+        }
+    }
+
+    private func createShareNow(level: ShareLevel, label: String, live: Bool, only: Set<String>?) async throws -> CKShare {
         guard let model else { throw CKError(.internalError) }
+        _ = try? await privateDB.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
         let profile = model.profile
         let snapshot = SharedSnapshot.make(profile: profile, level: level, day: model.day, only: only)
         let root = CKRecord(recordType: "Share", recordID: CKRecord.ID(recordName: UUID().uuidString, zoneID: zoneID))
@@ -241,7 +254,7 @@ final class CloudSync: ObservableObject {
             case .notAuthenticated: return "not signed in to iCloud"
             case .networkUnavailable, .networkFailure: return "no connection"
             case .quotaExceeded: return "iCloud storage is full"
-            default: return e.localizedDescription
+            default: return "\(e.localizedDescription) (CloudKit \(e.code.rawValue))"
             }
         }
         return error.localizedDescription
