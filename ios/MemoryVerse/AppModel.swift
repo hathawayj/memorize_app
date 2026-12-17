@@ -6,8 +6,14 @@ enum AppTab: String { case hand, box, quiz, family, library }
 final class AppModel: ObservableObject {
     @Published var state: AppState {
         didSet {
+            // Assigning inside didSet re-enters it, so the stamped copy is written under a guard.
+            if stamping { return }
             if !applyingRemote {
-                state.stampChanges(from: oldValue)
+                var stamped = state
+                stamped.stampChanges(from: oldValue)
+                stamping = true
+                state = stamped
+                stamping = false
                 CloudSync.shared.scheduleSync()
             }
             Persistence.save(state)
@@ -15,6 +21,7 @@ final class AppModel: ObservableObject {
         }
     }
     private var applyingRemote = false
+    private var stamping = false
     private var reminderTask: Task<Void, Never>?
     @Published var day = Schedule.calendarDay()
     @Published var tab: AppTab = .hand
