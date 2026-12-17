@@ -158,7 +158,7 @@ struct GameStatsView: View {
 
     private func tile(_ n: String, _ caption: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(n).font(.verse(34)).foregroundStyle(Theme.ink); Text(caption).font(.caption).foregroundStyle(Theme.ink2)
+            Text(n).font(.system(size: 34, weight: .semibold, design: .serif)).foregroundStyle(Theme.ink); Text(caption).font(.caption).foregroundStyle(Theme.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(12)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
