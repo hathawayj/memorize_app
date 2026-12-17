@@ -22,6 +22,10 @@ struct MemoryVerseApp: App {
                         model.refresh()
                     }
                     if ProcessInfo.processInfo.arguments.contains("-sampleData") && model.cards.isEmpty { await model.loadSampleHistory() }
+                    // Test hook: -importFile /path/to/file.epub reads that file as if it was opened in the app.
+                    if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-importFile"), let path = ProcessInfo.processInfo.arguments[safe: i + 1] {
+                        model.pendingImport = [URL(fileURLWithPath: path)]; model.tab = .library
+                    }
                     if let tab = ProcessInfo.processInfo.arguments.firstIndex(of: "-tab").flatMap({ i in ProcessInfo.processInfo.arguments[safe: i + 1] }),
                        let t = AppTab(rawValue: tab) { model.tab = t }
                 }

@@ -17,7 +17,8 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
         .onOpenURL { url in
-            if let tab = AppTab(rawValue: url.host ?? "") { model.tab = tab }
+            if url.isFileURL { model.pendingImport = [url]; model.tab = .library }
+            else if let tab = AppTab(rawValue: url.host ?? "") { model.tab = tab }
         }
         .preferredColorScheme(model.state.settings.appearance == .light ? .light : model.state.settings.appearance == .dark ? .dark : nil)
     }

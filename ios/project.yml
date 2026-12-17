@@ -33,6 +33,17 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Scripture
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [io.hathawayj.memoryverse.scripturepack, org.idpf.epub-container]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.hathawayj.memoryverse.scripturepack
+            UTTypeDescription: Scripture pack
+            UTTypeConformsTo: [public.zip-archive, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [scripturepack]
     entitlements:
       path: MemoryVerse/MemoryVerse.entitlements
       properties:

@@ -22,7 +22,7 @@ struct BookGrid: View {
                             let n = filed(book)
                             Button { pick(book) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(book.name).font(.system(.body, design: .serif)).foregroundStyle(Theme.ink)
+                                    Text(book.name).font(.system(.callout, design: .serif)).foregroundStyle(Theme.ink)
                                         .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                                     HStack(spacing: 4) {
                                         Text("\(book.chapters.count) ch").font(.caption2).foregroundStyle(Theme.ink2)
@@ -83,6 +83,11 @@ struct VerseList: View {
     @State private var sel: ClosedRange<Int>?
     @State private var note = ""
     @StateObject private var speaker = Speaker()
+    @AppStorage(LibPrefs.sizeKey) private var size = LibPrefs.defaultSize
+    @AppStorage(LibPrefs.fontKey) private var fontName = LibFont.goudy.rawValue
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+    @State private var styling = false
+    private var face: LibFont { LibFont(rawValue: fontName) ?? .goudy }
 
     init(pack: Pack, book: PackBook, chapter: Int, highlight: Int?) {
         self.pack = pack; self.book = book; self._chapter = State(initialValue: chapter); self.highlight = highlight
@@ -110,6 +115,9 @@ struct VerseList: View {
         .navigationTitle("\(book.name) \(chapter)").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { styling = true } label: { Image(systemName: "textformat.size") }
+                    .accessibilityLabel("Text size and typeface")
+                    .popover(isPresented: $styling) { ReadingStylePanel().presentationCompactAdaptation(.popover) }
                 Button { speaker.speaking ? speaker.stop() : speaker.speak((picked.isEmpty ? verses : picked).map(\.text).joined(separator: " ")) } label: {
                     Image(systemName: speaker.speaking ? "speaker.slash" : "speaker.wave.2")
                 }
@@ -120,6 +128,7 @@ struct VerseList: View {
         }
         .safeAreaInset(edge: .bottom) { addBar }
         .onDisappear { speaker.stop() }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-libPanel") { styling = true } }
     }
 
     private func go(_ d: Int) {
@@ -142,7 +151,7 @@ struct VerseList: View {
         return Button { tap(v.number) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(v.number)").font(.caption.weight(.semibold)).foregroundStyle(on ? Theme.accent : Theme.ink2).frame(width: 24, alignment: .trailing)
-                Text(v.text).font(.verse(20, relativeTo: .body)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Text(v.text).font(face.font(size * scale)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 if isIn { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.ok).accessibilityHidden(true) }
             }
             .padding(.vertical, 10).padding(.horizontal, 8)

@@ -15,9 +15,12 @@ struct LibraryView: View {
     @State private var hits: [LibrarySearch.Hit] = []
     @State private var searched = false
     @FocusState private var typing: Bool
+    @State private var adding = false
+    @AppStorage(LibPrefs.sizeKey) private var size = LibPrefs.defaultSize
+    @AppStorage(LibPrefs.fontKey) private var fontName = LibFont.goudy.rawValue
 
-    private var packs: [Pack] { PackLibrary.ids.compactMap { model.packs.packs[$0] } }
-    private var onlyPack: Pack? { packs.count == 1 ? packs.first : nil }
+    private var packs: [Pack] { model.packs.order.compactMap { model.packs.packs[$0] } }
+    private var onlyPack: Pack? { packs.count == 1 && model.packs.expected == 1 ? packs.first : nil }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -28,6 +31,7 @@ struct LibraryView: View {
                     else {
                         if let cont = continueRoute { continueCard(cont) }
                         if let pack = onlyPack {
+                            addCard
                             BookGrid(pack: pack) { path.append(.book(pack.id, $0.code)) }
                         } else if !packs.isEmpty { shelf }
                         else { ProgressView("Opening scripture…").frame(maxWidth: .infinity).padding(40) }
@@ -56,13 +60,18 @@ struct LibraryView: View {
                 }
             }
         }
+        .sheet(isPresented: $adding) { AddScriptureView() }
+        .onChange(of: model.pendingImport) { _, v in if !v.isEmpty { adding = true } }
+        .onAppear { if !model.pendingImport.isEmpty { adding = true } }
         .onChange(of: path) { _, p in model.libraryDeep = !p.isEmpty }
         .onDisappear { model.libraryDeep = false }
         .task {
             await model.packs.loadAll()
             // Test hook: -libOpen PSA:23:3 opens Psalm 23 with verse 3 selected; -libOpen PSA opens the chapter grid.
             if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-libOpen"), path.isEmpty,
-               let spec = ProcessInfo.processInfo.arguments[safe: i + 1], let id = PackLibrary.ids.first {
+               var spec = ProcessInfo.processInfo.arguments[safe: i + 1] {
+                var id = PackLibrary.ids[0]
+                if let slash = spec.firstIndex(of: "/") { id = String(spec[..<slash]); spec = String(spec[spec.index(after: slash)...]) }
                 let p = spec.split(separator: ":").map(String.init)
                 path.append(.book(id, p[0]))
                 if p.count > 1, let c = Int(p[1]) { path.append(.chapter(id, p[0], c, p.count > 2 ? Int(p[2]) : nil)) }
@@ -83,6 +92,8 @@ struct LibraryView: View {
                 Button { query = ""; hits = []; searched = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.ink2).frame(width: 44, height: 44) }
                     .accessibilityLabel("Clear search")
             }
+            Button { adding = true } label: { Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.accent).frame(width: 44, height: 44) }
+                .accessibilityLabel("Add scripture")
         }
         .padding(.horizontal, 14).frame(minHeight: 48)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -122,7 +133,7 @@ struct LibraryView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(hit.bookName) \(hit.chapter):\(hit.number)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-                        Text(hit.text).font(.verse(17, relativeTo: .body)).foregroundStyle(Theme.ink).lineLimit(3).multilineTextAlignment(.leading)
+                        Text(hit.text).font((LibFont(rawValue: fontName) ?? .goudy).font(size * 0.85)).foregroundStyle(Theme.ink).lineLimit(3).multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8).contentShape(Rectangle())
                 }
@@ -182,6 +193,24 @@ struct LibraryView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if !model.packs.ready { HStack(spacing: 10) { ProgressView(); Text("Opening the rest…").font(.footnote).foregroundStyle(Theme.ink2) }.frame(minHeight: 44) }
+            addCard
         }
+    }
+
+    private var addCard: some View {
+        Button { adding = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus.circle").font(.title2).foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add scripture").font(.headline).foregroundStyle(Theme.ink)
+                    Text("Book of Mormon, D&C, Pearl of Great Price and more").font(.footnote).foregroundStyle(Theme.ink2).multilineTextAlignment(.leading)
+                }
+                Spacer()
+            }
+            .padding(14).frame(minHeight: 60)
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        }
+        .buttonStyle(.plain)
     }
 }

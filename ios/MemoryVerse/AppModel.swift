@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 enum AppTab: String { case hand, box, quiz, family, library }
 
@@ -29,8 +30,16 @@ final class AppModel: ObservableObject {
     let packs = PackLibrary()
     /// True while the Library is showing a book, chapter or verses, so the app header gives way to the navigation bar.
     @Published var libraryDeep = false
+    /// Files handed to the app (Open in, or the test hook) waiting for Add scripture to read them.
+    @Published var pendingImport: [URL] = []
 
-    init() { state = Persistence.load() }
+    private var packsWatcher: AnyCancellable?
+
+    init() {
+        state = Persistence.load()
+        // The pack list is a nested object; pass its changes on so every screen reading model.packs redraws.
+        packsWatcher = packs.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
 
     var profile: Profile {
         get { state.active }
