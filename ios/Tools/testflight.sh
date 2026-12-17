@@ -1,11 +1,11 @@
 #!/bin/bash
 # Archive MemoryVerse and upload it to TestFlight.
 #
-#   ios/Tools/testflight.sh <KEY_ID> <ISSUER_ID> </path/to/AuthKey_XXXX.p8>
+#   ios/Tools/testflight.sh
 #
-# Needs ios/Local.xcconfig with DEVELOPMENT_TEAM, and an App Store Connect API key (App Manager role).
+# Needs ios/Local.xcconfig with DEVELOPMENT_TEAM, and the Apple ID signed in to Xcode (Settings > Accounts).
+# Signing and upload use that account, so no API key is needed.
 set -euo pipefail
-KEY_ID="$1"; ISSUER="$2"; KEY_PATH="$3"
 cd "$(dirname "$0")/.."
 TEAM=$(grep -E '^DEVELOPMENT_TEAM' Local.xcconfig | sed 's/.*= *//')
 BUILD=$(date +%y%m%d%H%M)
@@ -23,7 +23,7 @@ cat > "$OUT/ExportOptions.plist" <<PLIST
   <key>uploadSymbols</key><true/>
 </dict></plist>
 PLIST
-AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+AUTH=(-allowProvisioningUpdates)
 xcodebuild -project MemoryVerse.xcodeproj -scheme MemoryVerse -configuration Release -destination 'generic/platform=iOS' \
   -archivePath "$OUT/MemoryVerse.xcarchive" CURRENT_PROJECT_VERSION="$BUILD" "${AUTH[@]}" archive
 xcodebuild -exportArchive -archivePath "$OUT/MemoryVerse.xcarchive" -exportOptionsPlist "$OUT/ExportOptions.plist" \
