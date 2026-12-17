@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#292550"><meta name="apple-mobile-web-app-title" content="MemoryVerse">
+<meta name="description" content="Scripture memory for families.">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+<title>MemoryVerse · Scripture memory for families</title><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="bar"><a class="brand" href="./"><img width="38" height="38" src="assets/apple-touch-icon.png" alt=""><span>Memory<i>Verse</i></span></a><nav><button id="familyButton" disabled aria-label="Family profiles" aria-haspopup="dialog">MP</button><button id="shareTop" disabled aria-haspopup="dialog">Sharing</button><button id="libTab">Library</button></nav></div></header>
+<main><div id="date" class="kicker"></div><h1 id="title">Daily practice</h1><div id="content"></div><div id="message" role="status"></div></main>
+<dialog id="familyDialog" aria-labelledby="familyTitle"><div class="row"><h2 id="familyTitle">Family profiles</h2><button id="closeFamily">Done</button></div>
+<button id="shareSettings">Sharing &amp; received cards</button><p class="muted">On this device</p><div id="people"></div>
+<form id="addPerson"><label for="newPerson">New profile</label><div><input id="newPerson" required maxlength="40" placeholder="First name" autocomplete="off"><button class="primary">Add &amp; switch</button></div></form>
+<details id="renamePanel"><summary>Rename current profile</summary><form id="renameForm"><label for="renamePerson">Name</label><div><input id="renamePerson" required maxlength="40"><button>Save</button></div></form></details>
+<a href="?demo=family-year">Open one-year family sample</a><p id="familyError" role="status"></p></dialog>
+<dialog id="sharing" aria-labelledby="shareTitle"><div class="row"><h2 id="shareTitle">Sharing</h2><button id="closeShare">Done</button></div>
+<div class="view-switch" id="shareMode" role="group" aria-label="Sharing view"><button id="showSend" aria-controls="sendPanel">Send</button><button id="showReceived" aria-controls="receivedPanel">Received</button></div>
+<section id="sendPanel"><label>What to share<select id="shareLevel"><option value="week">Share my week</option><option value="box">Share my box</option><option value="progress">Share my box and progress</option></select></label>
+<p class="muted" id="scopeNote"></p><label>Recipient<select id="recipient"></select></label>
+<div class="share-actions"><button class="primary" id="sendShare">Share now</button><button id="alwaysShare">Always share my week</button></div>
+<div id="subscriptions"></div></section><section id="receivedPanel" hidden><button id="receiveFile">Open shared file</button><input id="shareFile" type="file" accept=".memoryverse,.everleaf,application/json" hidden><div id="inbox"></div><div id="sharePreview"></div></section><p id="shareMessage" role="status"></p></dialog>
+<input type="file" multiple accept=".scripturepack" id="file" hidden><script src="assets/zip.js"></script><script type="module" src="app.js"></script></body></html>
