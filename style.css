@@ -181,25 +181,48 @@ main{padding-top:18px;padding-bottom:32px}
 #boxGroups button span{overflow:hidden;font-size:13px}
 #boxGroups button em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:16px var(--serif)}
 
-/* The case is now a month rail above a stacked card */
-.case{display:grid;gap:12px;min-width:0}
-.case>*,.date-index>*{min-width:0}
-.file-index{order:1}
-.file-index .stack-depth,.divider-sheet,.case-front{display:none}
-.month-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;position:static;pointer-events:auto}
-.month-tabs::-webkit-scrollbar{display:none}
-.month-tab{position:static!important;flex:none;min-width:58px;padding:6px 14px;min-height:40px;border-radius:99px;
-  background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font:600 14px var(--ui);transform:none;box-shadow:none;width:auto;max-width:none;height:auto}
-.month-tab[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-.date-index{order:2;display:grid;gap:4px;padding:0;grid-template-columns:minmax(0,1fr)}
-.date-index strong{font:20px var(--serif)}
-.date-rail{display:flex;overflow-x:auto;gap:4px;scrollbar-width:none;padding-bottom:4px}
+/* The box: a walnut tray of month dividers with the whole stack of cards behind the one you pulled.
+   --heft (0–1) grows with the number of cards and thickens the stack under the card. */
+.case{position:relative;isolation:isolate;min-width:0;display:block;padding:14px 12px 0;
+  border-radius:18px 18px 22px 22px;
+  background:linear-gradient(100deg,#9b6c57 0,#6f4538 12%,#4f3027 50%,#6f4538 88%,#9b6c57 100%);
+  box-shadow:inset 0 2px 0 #ffffff22,0 18px 26px -16px #1c0f0a99}
+.file-index{position:relative;height:calc(var(--rows) * 46px + 16px);margin-top:4px}
+.file-index .stack-depth{position:absolute;inset:20px 0 0;height:auto;isolation:isolate;z-index:0}
+.stack-depth span{position:absolute;left:var(--inset);right:var(--inset);top:var(--level);height:9%;
+  border-radius:4px 5px 0 0;background:var(--paper);border-top:1px solid var(--edge);box-shadow:inset 0 2px 2px #fff5}
+.month-tabs{position:absolute;inset:0;z-index:1;pointer-events:none}
+.divider-sheet{position:absolute;left:5%;right:5%;height:8px;border-radius:3px;pointer-events:none;
+  background:linear-gradient(#f6ecd0,#c6ad7e);box-shadow:0 2px 2px #2a160c55}
+.month-tab{position:absolute;pointer-events:auto;top:var(--depth);left:calc(8% + var(--lane) * 28%);width:24%;max-width:125px;
+  height:42px;min-height:0;padding:2px 4px 8px;white-space:nowrap;border:1px solid #b09a6d;border-top:2px solid #fff8e4;border-radius:9px 9px 2px 2px;
+  background:linear-gradient(170deg,#fff7df,#e6d6b0 88%,#c4ae82);color:#4d4130;font:italic 600 16px Georgia,serif;
+  box-shadow:0 2px 1px #7d6a4e,0 5px 6px -2px #2a160c66}
+.month-tab:hover{background:linear-gradient(170deg,#fffaea,#eddfbc 88%,#cdb88c)}
+.month-tab[aria-pressed=true]{color:#fff9e6;background:linear-gradient(165deg,#4d4585,var(--indigo-deep,#2d2858));
+  border-color:#221e47;border-top-color:#9a93d8;box-shadow:0 2px 1px #1c1840,0 5px 6px -2px #1c184099}
+.month-tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.date-index{position:relative;z-index:1;display:block;padding:6px 8px 0;background:#f0e5c8;border:1px solid #b9a67c;
+  border-radius:8px 8px 0 0;box-shadow:0 -2px 5px #2a160c33}
+.date-index strong{display:block;font:italic 15px Georgia,serif;color:#4d4130;padding-left:2px}
+.date-rail{display:flex;overflow-x:auto;gap:2px;scrollbar-width:none}
 .date-rail::-webkit-scrollbar{display:none}
-.date-rail button{flex:none;min-width:46px;min-height:46px;padding:0;border-radius:12px;background:var(--surface);
-  border:1px solid var(--line);font-variant-numeric:tabular-nums;font-weight:600}
-.date-rail button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-.box-face{order:3}
-.paper-key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:6px;font-size:12px;color:var(--ink-2)}
+.date-rail button{flex:none;min-width:44px;min-height:44px;padding:0;border-radius:7px 7px 0 0;color:#3b3322;
+  font-variant-numeric:tabular-nums;font-weight:600;background:transparent;border:0}
+.date-rail button:hover{background:#e3d6b4}
+.date-rail button[aria-pressed=true]{background:var(--paper-ivory);box-shadow:inset 0 -3px var(--accent-fixed,#292550)}
+.box-face{position:relative;z-index:1;border-radius:0;height:clamp(330px,50dvh,470px);box-shadow:0 -1px 0 #0002,0 3px 8px -2px #2a160c55}
+.box-face:before{right:22px}
+/* All the cards still in the box, seen from the front edge */
+.stack-below{position:relative;z-index:0;margin:-1px 9px 0;height:calc(10px + var(--heft,0) * 56px);border:1px solid #b5a47a;border-top:0;
+  background:repeating-linear-gradient(180deg,var(--paper-cream) 0 2px,var(--edge-cream) 2px 3px);
+  box-shadow:inset 0 8px 8px -6px #5b4a2a66}
+.case-front{position:relative;z-index:2;display:grid;place-items:center;margin:-2px -12px 0;min-height:46px;padding:8px;
+  background:linear-gradient(180deg,#a2604a,#7d4838 70%,#6c3e30);border-top:3px solid #c08a72;border-radius:3px 3px 20px 20px;
+  box-shadow:0 10px 14px -8px #1c0f0acc}
+.case-front span{display:inline-block;padding:3px 18px;background:#ecdcb4;color:#4a3d2b;border:1px solid #9c8350;
+  box-shadow:inset 0 1px 2px #8a734588;font:600 12px/1.4 var(--ui);letter-spacing:.07em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.paper-key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--ink-2)}
 .paper-key span{display:inline-flex;align-items:center;gap:5px}
 .paper-key i{width:14px;height:11px;border-radius:3px;background:var(--paper);border:1px solid var(--edge)}
 
@@ -255,17 +278,48 @@ select{background:var(--surface);border:1px solid var(--line);border-radius:var(
 .shelf-switch button{display:flex;align-items:center;gap:8px;min-width:96px;justify-content:center;font-weight:600;border-radius:11px;color:var(--ink-2)}
 .shelf-switch img{width:28px;height:auto;opacity:.85}
 .shelf-switch [aria-pressed=true]{background:var(--seg);color:var(--ink);box-shadow:0 1px 3px #0003}
-.collection-shelf{display:grid;gap:12px;margin:6px 0 24px}
-.shelf-object{position:relative;display:flex;align-items:center;width:100%;min-height:92px;padding:14px 18px 14px 26px;text-align:left;
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-card);overflow:hidden}
-.shelf-object:before{content:'';position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--band)}
-.shelf-object:nth-child(3n+2):before{background:#3f8f74}
-.shelf-object:nth-child(3n):before{background:#c59a3b}
-.shelf-object:hover{background:var(--surface)}
-.object-label{display:grid;gap:2px}
-.object-label strong{font:26px/1.15 var(--serif);overflow-wrap:anywhere}
-.object-label small{letter-spacing:0;text-transform:none;font-size:13px}
-.shelf-empty{padding:22px;background:var(--surface-2);border-radius:var(--r-md)}
+/* Attic: boxes of mementos stacked under the rafters, bundles of cards tied with a rubber band */
+.collection-shelf{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:20px;
+  margin:6px 0 24px;padding:34px 16px 26px;border-radius:var(--r-lg);overflow:hidden;
+  background:radial-gradient(120% 60% at 85% 0,#ffd9a044,transparent 60%),
+    repeating-linear-gradient(90deg,transparent 0 92px,#00000030 92px 93px),
+    linear-gradient(#41302a,#2b211d 70%,#241b18);
+  box-shadow:inset 0 0 70px #000a,var(--shadow-card)}
+.collection-shelf:after{content:'';position:absolute;inset:auto 0 0;height:28px;z-index:-1;
+  background:linear-gradient(transparent,#00000066)}
+.shelf-object{position:relative;display:grid;place-items:center;width:100%;min-width:0;text-align:center;border-radius:0}
+.shelf-object:focus-visible{outline:3px solid #ffe6a8;outline-offset:6px}
+.object-label{position:relative;display:grid;gap:2px;max-width:86%;padding:8px 18px;color:#3d3426}
+.object-label strong{font:26px/1.12 var(--serif);overflow-wrap:anywhere}
+.object-label small{font:12px/1.4 var(--ui);letter-spacing:.01em;text-transform:none;color:#5b4f3a}
+
+.archive-box{--kraft:#c39a69;--kraft-dark:#a27a4e;--w:100%;width:var(--w);height:118px;padding:22px 16px 10px;
+  border:1px solid #6d5033;border-radius:3px 3px 8px 8px;
+  background:repeating-linear-gradient(90deg,#ffffff10 0 2px,transparent 2px 7px),
+    linear-gradient(100deg,#ffffff22,transparent 35%,#2a160c22),var(--kraft);
+  box-shadow:inset 0 -6px 10px #4a2f1830,0 12px 16px -8px #000b}
+.archive-box:nth-child(3n+2){--kraft:#7f9078;--kraft-dark:#62735c;--w:93%;transform:rotate(.7deg)}
+.archive-box:nth-child(3n){--kraft:#b5694f;--kraft-dark:#92503b;--w:87%;transform:rotate(-.8deg)}
+.archive-box:before{content:'';position:absolute;left:-7px;right:-7px;top:-13px;height:28px;border:1px solid #5f4429;border-radius:5px 5px 2px 2px;
+  background:repeating-linear-gradient(90deg,#ffffff10 0 2px,transparent 2px 7px),linear-gradient(#ffffff2a,#00000018),var(--kraft-dark);
+  box-shadow:0 5px 5px -2px #0009}
+.archive-box:after{content:'';position:absolute;left:15%;top:-13px;bottom:0;width:5px;
+  background:repeating-linear-gradient(0deg,#e9dcb8 0 3px,#b8a579 3px 5px);box-shadow:1px 0 2px #0006}
+.archive-box .object-label{z-index:1;background:#f4ead0;border:1px solid #a58d5d;border-radius:2px;transform:rotate(-1deg);
+  box-shadow:0 1px 3px #2a160c88,inset 0 0 10px #c8b27c55}
+.archive-box .object-label:before{content:'';position:absolute;top:-9px;left:50%;width:54px;height:16px;margin-left:-27px;
+  background:#ebdca8bb;transform:rotate(-3deg);box-shadow:0 1px 1px #0002}
+
+.bound-hand{--w:100%;width:var(--w);height:108px;justify-items:start;padding:10px 22% 10px 14px;border:1px solid #b9a77f;border-radius:4px;
+  background:repeating-linear-gradient(0deg,transparent 0 18px,#6b8a8030 18px 19px),#f6edd2;
+  box-shadow:1px 2px #b6a88a,2px 4px #e9dec0,2px 5px #b9ad8e,3px 7px #e2d6b5,3px 9px 8px #000a;transform:rotate(-1.2deg)}
+.bound-hand:nth-child(even){transform:rotate(1deg);--w:94%}
+.bound-hand .object-label{text-align:left;padding-left:0}
+.bound-hand:after{content:'';position:absolute;right:16%;top:-4px;bottom:-8px;width:11px;transform:rotate(4deg);border-radius:5px;
+  background:linear-gradient(90deg,#b94b43,#f38a76 45%,#cf594f);box-shadow:2px 1px 3px #0006}
+.shelf-object:hover{filter:brightness(1.06)}
+.shelf-empty{width:100%;padding:22px;background:#f4ead0;color:#3d3426;border-radius:var(--r-md)}
+.shelf-empty .primary{margin-top:4px}
 .shelf-empty p,.comparison{margin:10px 0 14px}
 .compare-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0}
 .compare-tabs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}

@@ -449,7 +449,7 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
     }).join('')
     return {divider,edges}
   })
-  host.insertAdjacentHTML('beforeend',`<div class="case"><div class="file-index" style="--rows:${rowCount}"><div class="stack-depth" aria-hidden="true">${stack.map(group=>group.edges).join('')}</div><div class="month-tabs" role="group" aria-label="Browse by start month">${stack.map(group=>group.divider).join('')}</div></div><div class="date-index" ${dated?'':'hidden'}><strong id="dateMonth"></strong><div class="date-rail" id="dateRail" role="group" aria-label="Browse by start date"></div></div><article class="flash box-face" id="boxFace"></article><div class="case-front" aria-hidden="true"></div></div>${dated?paperKey():''}`)
+  host.insertAdjacentHTML('beforeend',`<div class="case" style="--heft:${Math.min(1,filed.length/300)}"><div class="file-index" style="--rows:${rowCount}"><div class="stack-depth" aria-hidden="true">${stack.map(group=>group.edges).join('')}</div><div class="month-tabs" role="group" aria-label="Browse by start month">${stack.map(group=>group.divider).join('')}</div></div><div class="date-index" ${dated?'':'hidden'}><strong id="dateMonth"></strong><div class="date-rail" id="dateRail" role="group" aria-label="Browse by start date"></div></div><article class="flash box-face" id="boxFace"></article><div class="stack-below" aria-hidden="true"></div><div class="case-front" aria-hidden="true"><span>${countLabel(filed.length,'card')}</span></div></div>${dated?paperKey():''}`)
   function selectCard(i,initialPage=0){
     const card=filed[i]
     if(!shared)boxIndex=cards.indexOf(card)
