@@ -249,7 +249,7 @@ final class GameEngine: ObservableObject {
         hidden.append(t); hiddenTarget = t
         target = core(w[t])
         board.words = w.enumerated().map { TVWord(text: $0.element, state: $0.offset == t ? .glow : (hidden.contains($0.offset) ? .hidden : .shown)) }
-        board.headline = "What is the missing word?"
+        board.detail = ""; board.reveal = false; board.headline = "What is the missing word?"
         choicesFor = [:]
         for p in players {
             let blanked = w.enumerated().map { hidden.contains($0.offset) ? ($0.offset == t ? "[ ____ ]" : "____") : $0.element }.joined(separator: " ")
@@ -269,7 +269,7 @@ final class GameEngine: ObservableObject {
         let w = words(verse.text)
         let readerN = min(6, max(2, min(5, w.count / 3)) + round - 1)
         board.words = w.map { TVWord(text: $0, state: .hidden) }
-        board.headline = "Put the verse back together"
+        board.detail = ""; board.reveal = false; board.headline = "Put the verse back together"
         tilesFor = [:]; perPlayerParts = [:]
         for p in players {
             let n = p.level == .reader ? readerN : p.level == .learning ? min(readerN, 3) : 2
@@ -289,7 +289,7 @@ final class GameEngine: ObservableObject {
         correctRef = v.ref
         board.reference = "Where is it from?"
         board.words = words(v.text).map { TVWord(text: $0) }
-        board.headline = ""
+        board.detail = ""; board.reveal = false; board.headline = ""
         choicesFor = [:]
         let pool = (verses.map(\.ref) + ["John 3:16", "Psalms 23:1", "Genesis 1:1", "Proverbs 3:5", "Matthew 5:16", "Romans 8:28", "Isaiah 40:31", "Alma 32:21", "Moroni 10:4", "1 Nephi 3:7"]).filter { $0 != v.ref }
         for p in players {
@@ -308,7 +308,7 @@ final class GameEngine: ObservableObject {
         responders = [speaker.id]
         board.speaker = speaker.id
         board.words = w.enumerated().map { TVWord(text: $0.element, state: partIndex(of: $0.offset, parts: parts) < step ? .done : (partIndex(of: $0.offset, parts: parts) == step ? .glow : .shown)) }
-        board.headline = "\(speaker.name), say the next part"
+        board.detail = ""; board.reveal = false; board.headline = "\(speaker.name), say the next part"
         let phrase = parts[step].joined(separator: " ")
         for p in players {
             screens[p.id] = p.id == speaker.id
@@ -325,7 +325,7 @@ final class GameEngine: ObservableObject {
         board.words = w.enumerated().map { i, t in
             switch speaker.level { case .reader: TVWord(text: t, state: .hidden); case .learning: TVWord(text: t, state: i % 2 == 0 ? .shown : .hidden); case .listener: TVWord(text: t) }
         }
-        board.headline = "\(speaker.name), say it from memory"
+        board.detail = ""; board.reveal = false; board.headline = "\(speaker.name), say it from memory"
         for p in players {
             if p.id == speaker.id {
                 let shown = w.enumerated().map { i, t in speaker.level == .reader ? (i < 2 ? t : "…") : (speaker.level == .learning ? (i % 2 == 0 ? t : "…") : t) }.joined(separator: " ")
@@ -347,7 +347,7 @@ final class GameEngine: ObservableObject {
         ]
         let prompt = prompts[(round - 1 + abs(verse.id.hashValue)) % prompts.count]
         let asked = discussOrder.isEmpty ? players[0] : discussOrder[(round - 1) % discussOrder.count]
-        board.headline = prompt
+        board.detail = ""; board.reveal = false; board.headline = prompt
         board.detail = "\(asked.name) answers first"
         board.speaker = asked.id
         board.words = w.map { TVWord(text: $0) }

@@ -6,7 +6,9 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = 10
     var lineSpacing: CGFloat = 10
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(proposal.width ?? 600, subviews).size
+        // Report the full proposed width, so the lines are placed with the same width they were measured at.
+        let laid = arrange(proposal.width ?? 600, subviews).size
+        return CGSize(width: proposal.width ?? laid.width, height: laid.height)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (i, p) in arrange(bounds.width, subviews).points.enumerated() { subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified) }

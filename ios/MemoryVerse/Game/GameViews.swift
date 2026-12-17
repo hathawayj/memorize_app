@@ -138,6 +138,7 @@ struct GameHostView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject private var engine = GameEngine.shared
     @ObservedObject private var net = GameNet.shared
+    @ObservedObject private var tv = TVLink.shared
     @Environment(\.dismiss) private var dismiss
     @State private var local: [Player] = []
     @State private var picked: Set<String> = []
@@ -156,7 +157,11 @@ struct GameHostView: View {
             .background(Theme.bg)
             .navigationTitle("Family game").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { close() } } }
-            .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine) }
+            .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine, controls: engine.phase != .lobby) }
+            .onChange(of: engine.phase) { old, new in
+                // Mirroring copies this phone's screen, so once the game starts the big board takes over this screen.
+                if old == .lobby, new != .lobby, tv.state == .mirroring { showTV = true }
+            }
         }
         .onAppear(perform: begin)
     }
@@ -229,8 +234,27 @@ struct GameHostView: View {
             if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Theme.band) }
             Button { startGame() } label: { Text("Start").font(.headline).frame(maxWidth: .infinity, minHeight: 52) }
                 .buttonStyle(.borderedProminent).tint(Theme.accent)
-            Button { showTV = true } label: { Label("Show the TV on this phone", systemImage: "tv").frame(minHeight: 44) }.buttonStyle(.bordered)
-            Text("To show it on a TV, start Screen Mirroring from Control Center, pick the TV, and stay in this app.").font(.footnote).foregroundStyle(Theme.ink2)
+            tvSection
+        }
+    }
+
+    private var tvSection: some View {
+        section("Big screen") {
+            switch tv.state {
+            case .separate:
+                Label("A TV is connected. It will show the game board while this phone stays your controller.", systemImage: "tv.fill").foregroundStyle(Theme.ok)
+            case .mirroring:
+                Label("This phone is being mirrored to a screen. When the game starts, this phone becomes the big board.", systemImage: "rectangle.on.rectangle").foregroundStyle(Theme.ok)
+                Text("A mirrored phone shows the TV exactly what its own screen shows, so you cannot also play on it. Play from other phones: Family › Join a game.")
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+            case .none:
+                Label("No TV connected yet.", systemImage: "tv").foregroundStyle(Theme.ink2)
+                Text("1. Open Control Center, tap Screen Mirroring, pick the TV (or plug in a cable).\n2. Come back to this app. This line will change when the TV is found.\n3. If the TV just copies this phone, use the button below instead.")
+                    .font(.footnote).foregroundStyle(Theme.ink2)
+            }
+            Button { showTV = true } label: { Label("Use this phone as the big screen", systemImage: "rectangle.landscape.rotate").frame(minHeight: 44) }.buttonStyle(.bordered)
+            Text("Full-screen, sideways, with the controls a tap away. Mirror this phone to the TV, and other people join from their own phones.")
+                .font(.footnote).foregroundStyle(Theme.ink2)
         }
     }
 
@@ -250,8 +274,13 @@ struct GameHostView: View {
 
     private var running: some View {
         VStack(alignment: .leading, spacing: 16) {
-            GameTVView(engine: engine).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
-                .onTapGesture { showTV = true }
+            if tv.state == .separate {
+                Label("The TV is showing the board.", systemImage: "tv.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.ok)
+            } else {
+                GameTVView(engine: engine).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                    .onTapGesture { showTV = true }
+                Button { showTV = true } label: { Label("Use this phone as the big screen", systemImage: "rectangle.landscape.rotate").frame(minHeight: 44) }.buttonStyle(.bordered)
+            }
             HStack(spacing: 10) {
                 Button { engine.next() } label: { Text(nextTitle).font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 Button("End") { engine.end() }.buttonStyle(.bordered).frame(minHeight: 50)
@@ -293,17 +322,50 @@ struct GameHostView: View {
         let steps = args.firstIndex(of: "-gameSteps").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
         startGame()
         for _ in 0..<steps { engine.next() }
+        if args.contains("-gameTV") { showTV = true }
     }
 }
 
+/// The board on its own, sideways, full screen. Mirror the phone to a TV and this is what the room sees.
+/// A tap shows the host's controls for a moment; the board never has buttons on it otherwise.
 private struct TVFull: View {
     @ObservedObject var engine: GameEngine
+    var controls: Bool
     @Environment(\.dismiss) private var dismiss
+    @State private var bar = true
+
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
-            GameTVView(engine: engine).frame(maxHeight: .infinity)
-            Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white.opacity(0.8)).frame(width: 50, height: 50) }.accessibilityLabel("Close TV")
+            GameTVView(engine: engine).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
+            if bar {
+                HStack(spacing: 12) {
+                    if controls && engine.phase != .wrap {
+                        Button(nextTitle) { engine.next() }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                    }
+                    Button("Leave big screen") { dismiss() }.buttonStyle(.bordered).tint(.white)
+                }
+                .controlSize(.large).padding(10).background(.black.opacity(0.6), in: Capsule()).padding(.bottom, 12)
+                .transition(.opacity)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation { bar.toggle() } }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .onAppear {
+            TVLink.rotate(toLandscape: true)
+            UIApplication.shared.isIdleTimerDisabled = true
+            Task { try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { bar = false } }
+        }
+        .onDisappear { TVLink.rotate(toLandscape: false); UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private var nextTitle: String {
+        switch engine.phase {
+        case .read: "Begin"
+        case .play: engine.roundOpen ? "Reveal" : "Next"
+        default: "Next"
         }
     }
 }

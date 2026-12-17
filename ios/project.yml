@@ -26,7 +26,7 @@ targets:
         CFBundleDisplayName: MemoryVerse
         UILaunchScreen: {}
         UIAppFonts: [SortsMillGoudy-Regular.ttf]
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
           - CFBundleURLName: io.hathawayj.memoryverse
             CFBundleURLSchemes: [memoryverse]
@@ -39,7 +39,8 @@ targets:
           UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations:
             UIWindowSceneSessionRoleExternalDisplayNonInteractive:
-              - UISceneConfigurationName: TV
+              - UISceneClassName: UIWindowScene
+                UISceneConfigurationName: TV
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).TVSceneDelegate
         CFBundleDocumentTypes:
           - CFBundleTypeName: Scripture
