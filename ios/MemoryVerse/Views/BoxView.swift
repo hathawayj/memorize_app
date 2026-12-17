@@ -193,8 +193,7 @@ struct BoxView: View {
         return VStack(spacing: 0) {
             PaperCard(stock: card.stock, minHeight: 330) {
                 CardHeading(card: card)
-                Text(card.text).font(.verse(verseFontSize(for: card.text) - 3, relativeTo: .title3)).lineSpacing(0)
-                    .foregroundStyle(Theme.cardInk).padding(.vertical, 12)
+                FitVerse(text: card.text, height: 250, maxSize: 30).padding(.vertical, 10)
                 HStack(spacing: 8) {
                     if due {
                         PillButton(title: "Practice this card", systemImage: "arrow.up") {

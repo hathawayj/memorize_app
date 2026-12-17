@@ -1,10 +1,21 @@
 import SwiftUI
 
-enum AppTab: String { case hand, box, quiz, library }
+enum AppTab: String { case hand, box, quiz, family, library }
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var state: AppState { didSet { Persistence.save(state) } }
+    @Published var state: AppState {
+        didSet {
+            if !applyingRemote {
+                state.stampChanges(from: oldValue)
+                CloudSync.shared.scheduleSync()
+            }
+            Persistence.save(state)
+            scheduleReminders()
+        }
+    }
+    private var applyingRemote = false
+    private var reminderTask: Task<Void, Never>?
     @Published var day = Schedule.calendarDay()
     @Published var tab: AppTab = .hand
     /// Set by the Box's "Practice" button to open the Hand on a specific card.
@@ -50,6 +61,54 @@ final class AppModel: ObservableObject {
     }
 
     func card(_ id: String) -> Card? { cards.first { $0.id == id } }
+
+    func updateProfile(_ change: (inout Profile) -> Void) {
+        var p = profile
+        change(&p)
+        profile = p
+    }
+
+    /// Merges a profile that arrived from iCloud. Not stamped as a local edit, so it is not uploaded again.
+    func applyRemote(_ remote: Profile) {
+        applyingRemote = true
+        defer { applyingRemote = false }
+        var s = state
+        let pristine = s.profiles.count == 1 && s.profiles[0].cards.isEmpty && s.profiles[0].updatedAt == 0
+        if let i = s.profiles.firstIndex(where: { $0.id == remote.id }) {
+            s.profiles[i] = s.profiles[i].merged(with: remote)
+        } else if pristine {
+            // A fresh install picks up the profile that already lives in iCloud instead of keeping an empty one.
+            s.profiles = [remote]
+            s.activeID = remote.id
+        } else {
+            s.profiles.append(remote)
+        }
+        state = s
+    }
+
+    private func scheduleReminders() {
+        reminderTask?.cancel()
+        let snapshot = state
+        reminderTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await Reminders.reschedule(snapshot)
+        }
+    }
+
+    /// Copies verses someone shared into this profile's box, filed one per free day starting today.
+    func addShared(_ shared: [SharedCard]) {
+        var p = profile
+        var taken = Set(p.cards.map(\.start))
+        var existing = Set(p.cards.map(\.id))
+        var start = day
+        for s in shared where !existing.contains(s.id) {
+            while taken.contains(start) { start += 1 }
+            p.cards.append(Card(id: s.id, ref: s.ref, bookName: s.bookName, chapter: s.chapter, number: s.number, edition: s.edition, text: s.text, start: start))
+            taken.insert(start); existing.insert(s.id); start += 1
+        }
+        profile = p
+    }
 
     /// Files cards one per free day, starting today.
     func add(_ verses: [(Pack, PackBook, PackVerse)]) -> [Card] {

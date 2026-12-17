@@ -54,14 +54,9 @@ struct HandView: View {
         let studied = card.studied(on: model.day)
         PaperCard(stock: card.stock, minHeight: 400) {
             CardHeading(card: card)
-            ScrollView {
-                Text(VerseText.transform(card.text, mode: mode, blankStep: blankStep, revealed: revealed))
-                    .font(.verse(verseFontSize(for: card.text) - 2, relativeTo: .title2)).lineSpacing(0)
-                    .foregroundStyle(Theme.cardInk).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 14)
-                    .accessibilityLabel(mode == 3 && !revealed ? "Recite the verse from memory" : card.text)
-            }
-            .frame(minHeight: 150, maxHeight: 360)
+            FitVerse(text: VerseText.transform(card.text, mode: mode, blankStep: blankStep, revealed: revealed), height: 320)
+                .padding(.vertical, 10)
+                .accessibilityLabel(mode == 3 && !revealed ? "Recite the verse from memory" : card.text)
             if mode > 0 {
                 HStack {
                     PillButton(title: revealed ? "Hide again" : "Reveal verse") { revealed.toggle() }

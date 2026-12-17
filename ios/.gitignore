@@ -3,3 +3,5 @@
 build/
 DerivedData/
 *.xcodeproj
+Local.xcconfig
+build-device/

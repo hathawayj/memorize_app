@@ -10,6 +10,7 @@ struct RootView: View {
             screen(HandView()).tabItem { Label("Hand", systemImage: "rectangle.stack") }.tag(AppTab.hand)
             screen(BoxView()).tabItem { Label("Box", systemImage: "archivebox") }.tag(AppTab.box)
             screen(QuizView()).tabItem { Label("Quiz", systemImage: "questionmark.circle") }.tag(AppTab.quiz)
+            screen(FamilyView()).tabItem { Label("Family", systemImage: "person.2") }.tag(AppTab.family)
             screen(LibraryView()).tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
         }
         .tint(Theme.accent)

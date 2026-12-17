@@ -39,15 +39,6 @@ struct CardHeading: View {
     }
 }
 
-func verseFontSize(for text: String) -> CGFloat {
-    switch text.count {
-    case ..<110: 32
-    case ..<220: 27
-    case ..<380: 23
-    default: 20
-    }
-}
-
 /// Study days pencilled at the foot of the card: daily, weekly and monthly boxes.
 struct TrackingStrip: View {
     let card: Card
@@ -169,5 +160,44 @@ struct WelcomePanel<Content: View>: View {
         .padding(22).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.line))
+    }
+}
+
+/// Verse text at the largest size that fits the box, shrinking to a floor; only then does it scroll.
+struct FitVerse: View {
+    let text: String
+    var height: CGFloat = 330
+    var maxSize: CGFloat = 34
+    var floorSize: CGFloat = 19
+    @ScaledMetric private var scale: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = Self.fit(text, width: geo.size.width, height: geo.size.height, maxSize: maxSize * scale, floorSize: floorSize * scale)
+            ScrollView {
+                Text(text).font(.verse(size, relativeTo: .title2)).lineSpacing(0)
+                    .foregroundStyle(Theme.cardInk).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(height: height)
+    }
+
+    static func fit(_ text: String, width: CGFloat, height: CGFloat, maxSize: CGFloat, floorSize: CGFloat) -> CGFloat {
+        guard width > 0, height > 0 else { return floorSize }
+        func fits(_ size: CGFloat) -> Bool {
+            let font = UIFont(name: "SortsMillGoudy-Regular", size: size) ?? .systemFont(ofSize: size)
+            let box = (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                                      options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+            return ceil(box.height) + 4 <= height
+        }
+        var low = floorSize, high = max(maxSize, floorSize)
+        if fits(high) { return high }
+        while high - low > 0.5 {
+            let mid = (low + high) / 2
+            if fits(mid) { low = mid } else { high = mid }
+        }
+        return fits(low) ? low : floorSize
     }
 }

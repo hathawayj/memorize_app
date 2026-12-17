@@ -34,11 +34,7 @@ struct QuizView: View {
         return VStack(spacing: 14) {
             PaperCard(stock: card.stock, minHeight: 360) {
                 CardHeading(card: card)
-                ScrollView {
-                    Text(text).font(.verse(stage == .revealed ? verseFontSize(for: card.text) : 28, relativeTo: .title2)).lineSpacing(0)
-                        .foregroundStyle(Theme.cardInk).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
-                }
-                .frame(minHeight: 150, maxHeight: 340)
+                FitVerse(text: text, height: 300, maxSize: stage == .revealed ? 34 : 28).padding(.vertical, 10)
                 HStack {
                     if stage == .prompt { PillButton(title: "First word") { stage = .hint } }
                     if stage != .revealed { PillButton(title: "Reveal verse") { stage = .revealed } }

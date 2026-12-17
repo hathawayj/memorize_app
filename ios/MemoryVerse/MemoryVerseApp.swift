@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct MemoryVerseApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -10,7 +12,9 @@ struct MemoryVerseApp: App {
                 if ProcessInfo.processInfo.arguments.contains("-widgetGallery") { WidgetGallery() } else { RootView() }
             }
                 .environmentObject(model)
+                .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await CloudSync.shared.syncNow() } } }
                 .task {
+                    CloudSync.shared.start(model: model)
                     // Debug hook: runs the widget's Done button logic without a widget.
                     if ProcessInfo.processInfo.arguments.contains("-testIntent"), let card = model.profile.currentCard(on: model.day) {
                         var intent = CountCardIntent(); intent.cardID = card.id

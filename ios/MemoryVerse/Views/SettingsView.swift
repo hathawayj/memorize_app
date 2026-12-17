@@ -5,6 +5,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var newName = ""
     @State private var renaming = ""
+    @State private var deniedNote = false
+    @ObservedObject private var cloud = CloudSync.shared
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,24 @@ struct SettingsView: View {
                         Text("Dark").tag(AppSettings.Appearance.dark)
                     }
                     Text("Text follows your iPhone’s Text Size setting.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Daily reminder") {
+                    Toggle("Remind me to practice", isOn: Binding(get: { model.state.settings.reminderEnabled }, set: { on in
+                        if on { Task { let ok = await Reminders.requestPermission(); model.state.settings.reminderEnabled = ok; deniedNote = !ok } }
+                        else { model.state.settings.reminderEnabled = false; deniedNote = false }
+                    }))
+                    if model.state.settings.reminderEnabled {
+                        DatePicker("Time", selection: Binding(
+                            get: { Calendar.current.date(bySettingHour: model.state.settings.reminderMinutes / 60, minute: model.state.settings.reminderMinutes % 60, second: 0, of: Date()) ?? Date() },
+                            set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); model.state.settings.reminderMinutes = (c.hour ?? 9) * 60 + (c.minute ?? 0) }),
+                            displayedComponents: .hourAndMinute)
+                        Text("Only days with cards due get a reminder, and today’s is skipped once your hand is complete.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if deniedNote { Text("Notifications are turned off for MemoryVerse. Turn them on in the Settings app.").font(.footnote).foregroundStyle(.red) }
+                }
+                Section("iCloud") {
+                    HStack { Text(cloud.status.text).font(.footnote); Spacer(); Button("Sync now") { Task { await cloud.syncNow() } } }
+                    if let last = cloud.lastSync { Text("Last synced \(last.formatted(date: .omitted, time: .shortened))").font(.footnote).foregroundStyle(.secondary) }
                 }
                 Section("Sample data") {
                     Button("Load a year of sample history") { Task { await model.loadSampleHistory(); dismiss() } }
