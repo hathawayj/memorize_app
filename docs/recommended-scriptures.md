@@ -34,7 +34,7 @@ Tag counts: sm2018 86, sm2003 86, popular 53, conference 20. 36 sets have no tag
 - The D&C and Pearl of Great Price have the thinnest data. I found no per-verse ranking for them beyond the mastery lists and a few conference favorites. A reported ranking (D&C 88 most cited chapter) was not confirmed.
 - The 2018 Seminary list is archived; I did not find the Church's current list. Swap it in if you have one.
 - The Bible lists use NIV or ESV wording for popularity. The app uses KJV.
-- Bundled KJV is missing 14 verses against the standard 31,102, including Malachi 4:6 (the set "Malachi 4:5-6" needs the imported KJV 2013 pack or a fix to the bundle).
+- The bundled KJV now has all 31,102 verses. It was missing 14 (fixed).
 
 ## In the app
 

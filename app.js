@@ -99,7 +99,16 @@ async function readPack(file) {
     const path = 'books/'+b.code+'.jsonl'
     if (!zip.has(path)) continue
     const rows = (await zip.text(path)).trim().split(/\r?\n/).filter(Boolean).map(JSON.parse)
-    const verses = rows.filter(v => v.c && v.v && typeof v.text==='string').map(v => ({
+    // A verse that closes a book can come as blocks (verse plus a colophon) instead of text; only fill gaps, since Psalm 119 headings also use blocks.
+    const hasText = new Set(rows.filter(v => v.c && v.v && typeof v.text==='string').map(v => v.c+':'+v.v))
+    const usable = rows.filter(v => v.c && v.v).flatMap(v => {
+      if (typeof v.text==='string') return [v]
+      const first = (v.blocks||[]).find(x => x.type==='prose' && x.text)
+      if (!first || hasText.has(v.c+':'+v.v)) return []
+      hasText.add(v.c+':'+v.v)
+      return [{...v, text:first.text}]
+    })
+    const verses = usable.map(v => ({
       id:JSON.stringify([meta.id,b.code,v.c,v.v]), chapter:String(v.c), number:v.v,
       bookName:b.name, ref:b.name+' '+v.c+':'+v.v, edition:meta.abbreviation || meta.title,
       text:v.text.replace(/\{n\|[^}]*\}/g,'').replace(/\{(?:sc|i)\|([^{}]*)\}/g,'$1').replace(/\\([{}\\])/g,'$1')
