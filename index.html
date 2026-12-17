@@ -3,8 +3,15 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
 <title>MemoryVerse · Scripture memory for families</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="bar"><a class="brand" href="./"><img width="38" height="38" src="assets/apple-touch-icon.png" alt=""><span>Memory<i>Verse</i></span></a><nav><button id="familyButton" disabled aria-label="Family profiles" aria-haspopup="dialog">MP</button><button id="shareTop" disabled aria-haspopup="dialog">Sharing</button><button id="libTab">Library</button></nav></div></header>
+<header><div class="bar"><a class="brand" href="./"><img width="34" height="34" src="assets/apple-touch-icon.png" alt=""><span>Memory<i>Verse</i></span></a><nav aria-label="Account"><button id="shareTop" class="chip" disabled aria-haspopup="dialog">Sharing</button><button id="familyButton" disabled aria-label="Family profiles" aria-haspopup="dialog">MP</button></nav></div></header>
 <main><div id="date" class="kicker"></div><h1 id="title">Daily practice</h1><div id="content"></div><div id="message" role="status"></div></main>
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+<button id="tabHand" data-tab="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="13" height="15" rx="2.5"/><path d="M8 3h10a2.5 2.5 0 0 1 2.5 2.5V16"/><path d="M7.5 11h6M7.5 14.5h4"/></svg><span>Hand</span></button>
+<button id="tabBox" data-tab="box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9h17v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM5.5 9V6.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2V9"/><path d="M10 13h4"/></svg><span>Box</span></button>
+<button id="tabQuiz" data-tab="quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7M12 16.6v.1"/></svg><span>Quiz</span></button>
+<button id="tabFamily" data-tab="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.4-3.3 2.8-5.2 5.5-5.2s5.1 1.900 5.500 5.200"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.600c2.500-.3 4.300 1.200 4.600 4.200"/></svg><span>Family</span></button>
+<button id="tabLibrary" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h4.500v15H5zM11.500 4.500H16v15h-4.500z"/><path d="m17.600 5.800 3.200.9-3.700 13.300-3.200-.9"/></svg><span>Library</span></button>
+</nav>
 <dialog id="familyDialog" aria-labelledby="familyTitle"><div class="row"><h2 id="familyTitle">Family profiles</h2><button id="closeFamily">Done</button></div>
 <button id="shareSettings">Sharing &amp; received cards</button><p class="muted">On this device</p><div id="people"></div>
 <form id="addPerson"><label for="newPerson">New profile</label><div><input id="newPerson" required maxlength="40" placeholder="First name" autocomplete="off"><button class="primary">Add &amp; switch</button></div></form>

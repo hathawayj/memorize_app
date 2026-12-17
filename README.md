@@ -1,5 +1,7 @@
 # MemoryVerse
 
+This `main` branch is the redesign (modern card stack: bottom tab bar, tools under the card, swipe to turn, month/date chips for the box, dark mode). The original Codex build is on the `codex-original` branch.
+
 Run the local app with `python3 share_server.py`, then open `http://127.0.0.1:4173/`. Keep using the same origin to retain profiles, boxes and imported packs. Each profile imports its own packs. Cards include the scripture text and edition.
 
 ## Sharing

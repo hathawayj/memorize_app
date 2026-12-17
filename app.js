@@ -275,11 +275,8 @@ function showView(view,linkHand=true){
   const inBox=view==='box'
   $('practicePane').hidden=view!=='hand'
   $('quizPane').hidden=view!=='quiz'
-  $('quizView').setAttribute('aria-pressed',String(view==='quiz'))
   if(view==='quiz') startQuiz()
   $('cardBox').hidden=!inBox
-  $('handView').setAttribute('aria-pressed',String(view==='hand'))
-  $('boxView').setAttribute('aria-pressed',String(inBox))
   if(inBox && linkHand && current?.id!==lastLinkedCard){
     const at=cards.findIndex(card=>card.id===current?.id)
     if(at>=0){boxIndex=at;handDate=null;cardBox()}
@@ -288,6 +285,7 @@ function showView(view,linkHand=true){
     lastLinkedCard=current?.id
     centerDateTab()
   }
+  syncTabs()
   resetClock()
 }
 function centerDateTab(){
@@ -466,7 +464,7 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
     $('boxFace').innerHTML=`<div class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small>${!shared && due?'<button id="openPractice">Practice ↑</button>':''}</div><p class="quote" id="boxQuote" dir="auto">${esc(card.text)}</p>${dated?`<div class="foot"><span>${status}${shared?'':' · Start '+formatDay(card.start)}</span><span>${card.studies.length} study days${lastScore?' · Recall: '+lastScore:''}</span></div>${trackingStrip(card)}` : ''}`
     if(!shared && due) $('openPractice').onclick=()=>{
       index=cards.filter(c=>phase(c.start,day)).indexOf(card)
-      showView('hand');revealed=false;study();$('handView').focus({preventScroll:true})
+      showView('hand');revealed=false;study();$('practicePane').scrollIntoView({block:'nearest'})
     }
     if(dated){
     const monthKey=new Date(card.start*86400000).toISOString().slice(0,7)
@@ -603,6 +601,18 @@ function watchVerse(element,index,total,initialPage,changeCard) {
     face.append(button)
     return button
   }
+  let swipe=null
+  face.addEventListener('pointerdown',e=>{swipe={x:e.clientX,y:e.clientY}})
+  face.addEventListener('pointerup',e=>{
+    if(!swipe) return
+    const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y
+    swipe=null
+    if(Math.abs(dx)>48 && Math.abs(dx)>Math.abs(dy)*1.5){
+      const zone=face.querySelector(dx<0?'.tap-zone.right':'.tap-zone.left')
+      if(zone && !zone.disabled) zone.click()
+    }
+  })
+  face.addEventListener('pointercancel',()=>{swipe=null})
   const back=tapZone(-1,'Go back one page or card')
   const forward=tapZone(1,'Go forward one page or card')
   passages.set(element,{text:element.textContent,page:initialPage,pages:[],index,total,counter,back,forward})
@@ -640,7 +650,7 @@ setInterval(()=>{
   face.querySelector('.foot span:last-child').textContent='Studied '+current.studies.length+(current.studies.length===1?' time':' times')
   face.querySelector('.tracking').outerHTML=trackingStrip(current)
   $('autoStatus').textContent=handProgress(cards.filter(card=>phase(card.start,day)))
-  $('autoStatus').nextElementSibling.textContent='Tap the left or right edge to turn. This card was reviewed today.'
+  $('autoStatus').nextElementSibling.textContent='Swipe or tap the card edges to turn. This card was reviewed today.'
   cardBox()
 },250)
 function studyDesk(current,mode,revealed,preview,owner=''){
@@ -692,7 +702,7 @@ function study(initialPage=0) {
     resetClock()
   }
   const studied=current.studies?.includes(day)
-  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,preview)}${preview?`<button class="primary" id="practice">${cards.some(c=>c.id===current.id)?'Choose today’s verse':'Start with this verse'}</button>`:''}${preview?'':`<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}</p>`}<p class="hand-counts">Tap the left or right edge to turn. ${preview?'':studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
+  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,preview)}${preview?`<button class="primary" id="practice">${cards.some(c=>c.id===current.id)?'Choose today’s verse':'Start with this verse'}</button>`:''}${preview?'':`<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}</p>`}<p class="hand-counts">Swipe or tap the card edges to turn. ${preview?'':studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
   document.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>{mode=Number(btn.dataset.mode);revealed=false;study()})
   if($('reveal')) $('reveal').onclick=()=>{revealed=!revealed;study()}
   watchVerse(document.querySelector('.study-desk .quote'),index,Math.max(1,due.length),initialPage,delta=>{
@@ -736,20 +746,31 @@ function render(){
   $('date').hidden=true
   $('title').hidden=true
   $('title').textContent={study:'Daily practice',library:'Scripture library',box:'Card box'}[page]
-  $('libTab').textContent=page==='study'?'Library':'Done'
+  syncTabs()
   if(!ready) return
   if(page==='library') return library()
   if(page==='friends') return sharingUI.friends($('content'))
-  $('content').innerHTML='<div class="workspace"><div class="view-switch" role="group" aria-label="Card view"><button id="handView" aria-controls="practicePane"><img src="assets/hand.svg" width="45" height="39" alt="">Hand</button><button id="boxView" aria-controls="cardBox"><img src="assets/box.svg" width="45" height="39" alt="">Box</button><button id="quizView" aria-controls="quizPane"><i class="quiz-icon" aria-hidden="true">?</i>Quiz</button></div><button id="friendsView" class="friends-link">Friends &amp; Family →</button><section id="practicePane"></section><aside id="cardBox"></aside><section id="quizPane" hidden></section></div>'
+  $('content').innerHTML='<div class="workspace"><section id="practicePane"></section><aside id="cardBox"></aside><section id="quizPane" hidden></section></div>'
   study()
   cardBox()
-  $('friendsView').onclick=()=>{navigate('friends');window.scrollTo(0,0)}
-  $('handView').onclick=()=>showView('hand')
-  $('boxView').onclick=()=>showView('box')
-  $('quizView').onclick=()=>{if(activeView!=='quiz')showView('quiz')}
   showView(activeView,false)
 }
-$('libTab').onclick=()=>{navigate(page==='study'?'library':'study');window.scrollTo(0,0)}
+function syncTabs(){
+  const key=page==='study'?activeView:page
+  document.querySelectorAll('#tabbar [data-tab]').forEach(tab=>{
+    if(tab.dataset.tab===key) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current')
+  })
+}
+$('tabbar').onclick=e=>{
+  const tab=e.target.closest('[data-tab]')
+  if(!tab) return
+  const key=tab.dataset.tab
+  if(key==='hand'||key==='box'||key==='quiz'){
+    if(page==='study'){showView(key);syncTabs()}
+    else{activeView=key;navigate('study')}
+  }else navigate(key)
+  window.scrollTo(0,0)
+}
 async function changePacks(files,id){
   if(packBusy) return
   packBusy=true
