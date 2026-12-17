@@ -1,0 +1,1910 @@
+{
+ "version": 1,
+ "note": "Proxies for usage, not a measured ranking; see docs/recommended-scriptures.md",
+ "volumes": {
+  "ot": {
+   "name": "Old Testament",
+   "sets": [
+    {
+     "ref": "Genesis 1:26-27",
+     "theme": "Created in God's image",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Proverbs 3:5-6",
+     "theme": "Trust in the Lord",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Isaiah 53:3-5",
+     "theme": "Surely he hath borne our griefs",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Genesis 39:9",
+     "theme": "Integrity under pressure",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Exodus 20:3-17",
+     "theme": "The Ten Commandments",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Joshua 1:8-9",
+     "theme": "Be strong and courageous",
+     "sources": [
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Joshua 24:15",
+     "theme": "Choose you this day",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Psalms 24:3-4",
+     "theme": "Clean hands and a pure heart",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Isaiah 1:18",
+     "theme": "Though your sins be as scarlet",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Isaiah 29:13-14",
+     "theme": "A marvellous work and a wonder",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Ezekiel 37:15-17",
+     "theme": "The stick of Judah and the stick of Joseph",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Daniel 2:44-45",
+     "theme": "A stone cut without hands",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Amos 3:7",
+     "theme": "The Lord revealeth his secret unto his servants",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Malachi 3:8-10",
+     "theme": "Tithes and offerings",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Malachi 4:5-6",
+     "theme": "Turn the hearts of the fathers",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Genesis 1:1",
+     "theme": "In the beginning",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Genesis 2:24",
+     "theme": "Marriage",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Exodus 33:11",
+     "theme": "Speaking face to face",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Exodus 19:5-6",
+     "theme": "A peculiar treasure",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Leviticus 19:18",
+     "theme": "Love thy neighbour",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "1 Samuel 16:7",
+     "theme": "The Lord looketh on the heart",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Job 19:25-26",
+     "theme": "I know that my Redeemer liveth",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Psalms 1:1-3",
+     "theme": "The blessed man",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 23:1-6",
+     "theme": "The Lord is my shepherd",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 37:4",
+     "theme": "Delight thyself in the Lord",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 46:10",
+     "theme": "Be still",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 91:1-2",
+     "theme": "Under the shadow of the Almighty",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 119:11",
+     "theme": "Thy word have I hid in mine heart",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 121:1-2",
+     "theme": "I will lift up mine eyes",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Psalms 139:14",
+     "theme": "Fearfully and wonderfully made",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Isaiah 40:31",
+     "theme": "They that wait upon the Lord",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Isaiah 41:10",
+     "theme": "Fear thou not",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Isaiah 55:8-9",
+     "theme": "My thoughts are not your thoughts",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Isaiah 58:6-7",
+     "theme": "The fast that I have chosen",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Isaiah 9:6",
+     "theme": "Unto us a child is born",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Isaiah 5:20",
+     "theme": "Woe unto them that call evil good",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Jeremiah 1:4-5",
+     "theme": "Before I formed thee",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Jeremiah 29:11",
+     "theme": "Thoughts of peace",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Micah 6:8",
+     "theme": "Do justly, love mercy",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Genesis 50:20",
+     "theme": "God turns evil to good",
+     "sources": []
+    }
+   ],
+   "chapters": [
+    {
+     "ref": "Genesis 1",
+     "theme": "Creation"
+    },
+    {
+     "ref": "Genesis 3",
+     "theme": "The Fall"
+    },
+    {
+     "ref": "Genesis 22",
+     "theme": "Abraham and Isaac"
+    },
+    {
+     "ref": "Genesis 37",
+     "theme": "Joseph sold into Egypt"
+    },
+    {
+     "ref": "Genesis 39",
+     "theme": "Joseph and Potiphar's wife"
+    },
+    {
+     "ref": "Exodus 3",
+     "theme": "The burning bush"
+    },
+    {
+     "ref": "Exodus 14",
+     "theme": "Crossing the Red Sea"
+    },
+    {
+     "ref": "Exodus 20",
+     "theme": "The Ten Commandments"
+    },
+    {
+     "ref": "Deuteronomy 6",
+     "theme": "Hear, O Israel"
+    },
+    {
+     "ref": "Joshua 1",
+     "theme": "Be strong and of a good courage"
+    },
+    {
+     "ref": "Joshua 24",
+     "theme": "Choose you this day"
+    },
+    {
+     "ref": "1 Samuel 3",
+     "theme": "Samuel hears the Lord"
+    },
+    {
+     "ref": "1 Samuel 17",
+     "theme": "David and Goliath"
+    },
+    {
+     "ref": "1 Kings 17",
+     "theme": "Elijah and the widow"
+    },
+    {
+     "ref": "1 Kings 19",
+     "theme": "The still small voice"
+    },
+    {
+     "ref": "Job 19",
+     "theme": "I know that my Redeemer liveth"
+    },
+    {
+     "ref": "Psalms 1",
+     "theme": "The blessed man"
+    },
+    {
+     "ref": "Psalms 23",
+     "theme": "The Lord is my shepherd"
+    },
+    {
+     "ref": "Psalms 24",
+     "theme": "Who shall ascend"
+    },
+    {
+     "ref": "Psalms 91",
+     "theme": "He that dwelleth in the secret place"
+    },
+    {
+     "ref": "Psalms 119",
+     "theme": "The word of the Lord"
+    },
+    {
+     "ref": "Psalms 121",
+     "theme": "I will lift up mine eyes"
+    },
+    {
+     "ref": "Proverbs 3",
+     "theme": "Trust in the Lord"
+    },
+    {
+     "ref": "Isaiah 53",
+     "theme": "Surely he hath borne our griefs"
+    },
+    {
+     "ref": "Daniel 3",
+     "theme": "The fiery furnace"
+    }
+   ]
+  },
+  "nt": {
+   "name": "New Testament",
+   "sets": [
+    {
+     "ref": "Matthew 5:14-16",
+     "theme": "Let your light shine",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Matthew 11:28-30",
+     "theme": "Come unto me",
+     "sources": [
+      "sm2018",
+      "conference",
+      "popular"
+     ]
+    },
+    {
+     "ref": "2 Timothy 3:16-17",
+     "theme": "All scripture is given by inspiration",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "James 1:5-6",
+     "theme": "If any of you lack wisdom",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "Matthew 16:15-19",
+     "theme": "Thou art the Christ",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Matthew 22:36-39",
+     "theme": "The great commandments",
+     "sources": [
+      "sm2018",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Matthew 25:40",
+     "theme": "Unto the least of these",
+     "sources": [
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Luke 24:36-39",
+     "theme": "A spirit hath not flesh and bones",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "John 3:5",
+     "theme": "Born of water and of the Spirit",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "John 7:17",
+     "theme": "If any man will do his will",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "John 14:15",
+     "theme": "If ye love me, keep my commandments",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "John 14:27",
+     "theme": "Peace I leave with you",
+     "sources": [
+      "conference",
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 17:3",
+     "theme": "This is life eternal",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "1 Corinthians 10:13",
+     "theme": "A way to escape",
+     "sources": [
+      "sm2003",
+      "popular"
+     ]
+    },
+    {
+     "ref": "1 Corinthians 15:20-22",
+     "theme": "In Christ shall all be made alive",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Ephesians 4:11-14",
+     "theme": "Apostles and prophets",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "James 2:17-18",
+     "theme": "Faith without works",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Revelation 20:12",
+     "theme": "The dead were judged",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Matthew 5:3-12",
+     "theme": "The Beatitudes",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Matthew 6:33",
+     "theme": "Seek ye first the kingdom of God",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Matthew 28:19-20",
+     "theme": "Go ye therefore",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 1:1-5",
+     "theme": "In the beginning was the Word",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 3:16-17",
+     "theme": "God so loved the world",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 10:10",
+     "theme": "Abundant life",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 14:6",
+     "theme": "The way, the truth, the life",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 15:13",
+     "theme": "Greater love hath no man",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "John 16:33",
+     "theme": "Be of good cheer",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Acts 3:19-21",
+     "theme": "Times of refreshing",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Romans 1:16",
+     "theme": "Not ashamed of the gospel",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Romans 3:23",
+     "theme": "All have sinned",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Romans 5:8",
+     "theme": "While we were yet sinners",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Romans 6:23",
+     "theme": "The gift of God",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Romans 8:28",
+     "theme": "All things work together for good",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Romans 8:38-39",
+     "theme": "Nothing shall separate us",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Romans 12:1-2",
+     "theme": "A living sacrifice",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "1 Corinthians 6:19-20",
+     "theme": "Your body is a temple",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "1 Corinthians 13:4-8",
+     "theme": "Charity never faileth",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "2 Corinthians 5:17",
+     "theme": "A new creature",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Galatians 5:22-23",
+     "theme": "The fruit of the Spirit",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Ephesians 2:8-10",
+     "theme": "Saved by grace",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Philippians 4:6-7",
+     "theme": "Be careful for nothing",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Philippians 4:8",
+     "theme": "Think on these things",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Philippians 4:13",
+     "theme": "I can do all things",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Colossians 3:23",
+     "theme": "Do it heartily",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "1 Thessalonians 5:16-18",
+     "theme": "Rejoice evermore",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "2 Timothy 1:7",
+     "theme": "Not the spirit of fear",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Hebrews 11:1",
+     "theme": "Faith defined",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "Hebrews 12:1-2",
+     "theme": "Run with patience",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "1 Peter 5:7",
+     "theme": "Casting all your care upon him",
+     "sources": [
+      "popular"
+     ]
+    },
+    {
+     "ref": "1 John 1:9",
+     "theme": "If we confess our sins",
+     "sources": [
+      "popular"
+     ]
+    }
+   ],
+   "chapters": [
+    {
+     "ref": "Matthew 5",
+     "theme": "The Sermon on the Mount"
+    },
+    {
+     "ref": "Matthew 6",
+     "theme": "Prayer, fasting, treasures"
+    },
+    {
+     "ref": "Matthew 7",
+     "theme": "Ask, seek, knock; build on a rock"
+    },
+    {
+     "ref": "Matthew 25",
+     "theme": "The ten virgins, the talents, the sheep and goats"
+    },
+    {
+     "ref": "Matthew 28",
+     "theme": "He is risen"
+    },
+    {
+     "ref": "Luke 2",
+     "theme": "The birth of Jesus"
+    },
+    {
+     "ref": "Luke 10",
+     "theme": "The good Samaritan"
+    },
+    {
+     "ref": "Luke 15",
+     "theme": "The lost sheep, coin and son"
+    },
+    {
+     "ref": "Luke 24",
+     "theme": "The road to Emmaus"
+    },
+    {
+     "ref": "John 1",
+     "theme": "The Word made flesh"
+    },
+    {
+     "ref": "John 3",
+     "theme": "Born again; God so loved the world"
+    },
+    {
+     "ref": "John 10",
+     "theme": "The Good Shepherd"
+    },
+    {
+     "ref": "John 14",
+     "theme": "I am the way"
+    },
+    {
+     "ref": "John 15",
+     "theme": "The true vine"
+    },
+    {
+     "ref": "John 17",
+     "theme": "The intercessory prayer"
+    },
+    {
+     "ref": "Acts 2",
+     "theme": "Pentecost"
+    },
+    {
+     "ref": "Romans 8",
+     "theme": "Life in the Spirit"
+    },
+    {
+     "ref": "Romans 12",
+     "theme": "A living sacrifice"
+    },
+    {
+     "ref": "1 Corinthians 13",
+     "theme": "Charity"
+    },
+    {
+     "ref": "1 Corinthians 15",
+     "theme": "The resurrection"
+    },
+    {
+     "ref": "Ephesians 6",
+     "theme": "The armour of God"
+    },
+    {
+     "ref": "Philippians 4",
+     "theme": "Be careful for nothing"
+    },
+    {
+     "ref": "Hebrews 11",
+     "theme": "Faith"
+    },
+    {
+     "ref": "James 1",
+     "theme": "If any lack wisdom"
+    },
+    {
+     "ref": "1 John 4",
+     "theme": "God is love"
+    }
+   ]
+  },
+  "bom": {
+   "name": "Book of Mormon",
+   "sets": [
+    {
+     "ref": "1 Nephi 3:7",
+     "theme": "I will go and do",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "2 Nephi 2:25",
+     "theme": "Men are, that they might have joy",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "2 Nephi 2:27",
+     "theme": "Free to choose liberty and eternal life",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Mosiah 3:19",
+     "theme": "Putteth off the natural man",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Alma 41:10",
+     "theme": "Wickedness never was happiness",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "2 Nephi 32:3",
+     "theme": "Feast upon the words of Christ",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "2 Nephi 32:8-9",
+     "theme": "Pray always",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Mosiah 2:17",
+     "theme": "When ye are in the service of your fellow beings",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Mosiah 18:8-10",
+     "theme": "The waters of Mormon",
+     "sources": [
+      "sm2018",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Helaman 5:12",
+     "theme": "Build upon the rock of Christ",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "3 Nephi 27:27",
+     "theme": "What manner of men ought ye to be",
+     "sources": [
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Ether 12:6",
+     "theme": "Faith, and then the witness",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Ether 12:27",
+     "theme": "Weakness unto strength",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Moroni 7:45-48",
+     "theme": "Charity is the pure love of Christ",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Moroni 10:3-5",
+     "theme": "Ask God; the Holy Ghost will tell you",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "1 Nephi 19:23",
+     "theme": "Liken all scriptures unto us",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "2 Nephi 2:22-24",
+     "theme": "The fall and the plan",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "2 Nephi 9:28-29",
+     "theme": "The vainness of the learned",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "2 Nephi 26:33",
+     "theme": "All are alike unto God",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "2 Nephi 28:30",
+     "theme": "Line upon line",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "2 Nephi 31:19-20",
+     "theme": "Press forward with a steadfastness in Christ",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "Jacob 2:18-19",
+     "theme": "Seek first the kingdom of God",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Mosiah 2:41",
+     "theme": "Consider the blessed state of the righteous",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Mosiah 4:9",
+     "theme": "Believe in God",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Mosiah 4:30",
+     "theme": "Watch yourselves",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Mosiah 5:2",
+     "theme": "A mighty change of heart",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "Alma 7:11-13",
+     "theme": "He will take upon him our infirmities",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Alma 32:21",
+     "theme": "Faith is not a perfect knowledge",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Alma 34:9-10",
+     "theme": "The Atonement infinite",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Alma 34:32-34",
+     "theme": "Do not procrastinate",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Alma 37:6-7",
+     "theme": "By small and simple things",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Alma 37:35",
+     "theme": "Learn wisdom in thy youth",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Alma 39:9",
+     "theme": "Cross yourself in these things",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Alma 42:8",
+     "theme": "The plan of happiness",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "3 Nephi 11:10-11",
+     "theme": "I am Jesus Christ",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "3 Nephi 11:29",
+     "theme": "Contention is of the devil",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "3 Nephi 12:48",
+     "theme": "Be ye perfect",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "3 Nephi 18:15",
+     "theme": "Watch and pray always",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "3 Nephi 27:20",
+     "theme": "Repent and be baptized",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "Moroni 7:16-17",
+     "theme": "The Spirit of Christ is given to judge",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Moroni 10:32",
+     "theme": "Come unto Christ and be perfected in him",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "1 Nephi 11:16-17",
+     "theme": "I know that he loveth his children",
+     "sources": []
+    },
+    {
+     "ref": "1 Nephi 8:10-12",
+     "theme": "The tree of life, sweet fruit",
+     "sources": []
+    },
+    {
+     "ref": "1 Nephi 17:3",
+     "theme": "The Lord giveth no commandments but he prepares a way",
+     "sources": []
+    },
+    {
+     "ref": "2 Nephi 25:23",
+     "theme": "We are saved by grace after all we can do",
+     "sources": []
+    },
+    {
+     "ref": "2 Nephi 25:26",
+     "theme": "We talk of Christ, we rejoice in Christ",
+     "sources": []
+    },
+    {
+     "ref": "Jacob 4:7",
+     "theme": "Grace and weakness",
+     "sources": []
+    },
+    {
+     "ref": "Enos 1:4",
+     "theme": "My soul hungered",
+     "sources": []
+    },
+    {
+     "ref": "Mosiah 4:27",
+     "theme": "Do not run faster than you have strength",
+     "sources": []
+    },
+    {
+     "ref": "Mosiah 28:3",
+     "theme": "Anyone can be a missionary",
+     "sources": []
+    }
+   ],
+   "chapters": [
+    {
+     "ref": "1 Nephi 3",
+     "theme": "I will go and do"
+    },
+    {
+     "ref": "1 Nephi 8",
+     "theme": "Lehi's dream"
+    },
+    {
+     "ref": "1 Nephi 11",
+     "theme": "The tree of life, the love of God"
+    },
+    {
+     "ref": "2 Nephi 2",
+     "theme": "Opposition, agency and the fall"
+    },
+    {
+     "ref": "2 Nephi 9",
+     "theme": "The Atonement"
+    },
+    {
+     "ref": "2 Nephi 31",
+     "theme": "The doctrine of Christ"
+    },
+    {
+     "ref": "2 Nephi 32",
+     "theme": "Pray always"
+    },
+    {
+     "ref": "Jacob 5",
+     "theme": "The allegory of the olive tree"
+    },
+    {
+     "ref": "Mosiah 2",
+     "theme": "King Benjamin's address"
+    },
+    {
+     "ref": "Mosiah 3",
+     "theme": "The natural man"
+    },
+    {
+     "ref": "Mosiah 4",
+     "theme": "Retain a remission of sins"
+    },
+    {
+     "ref": "Mosiah 18",
+     "theme": "The waters of Mormon"
+    },
+    {
+     "ref": "Alma 5",
+     "theme": "Have ye experienced a mighty change"
+    },
+    {
+     "ref": "Alma 7",
+     "theme": "He will take upon him our infirmities"
+    },
+    {
+     "ref": "Alma 32",
+     "theme": "Faith is a seed"
+    },
+    {
+     "ref": "Alma 36",
+     "theme": "Alma's conversion"
+    },
+    {
+     "ref": "Alma 37",
+     "theme": "Small and simple things"
+    },
+    {
+     "ref": "Alma 41",
+     "theme": "Restoration; wickedness never was happiness"
+    },
+    {
+     "ref": "Alma 42",
+     "theme": "Justice and mercy"
+    },
+    {
+     "ref": "Helaman 5",
+     "theme": "The rock of our Redeemer"
+    },
+    {
+     "ref": "3 Nephi 11",
+     "theme": "Christ appears to the Nephites"
+    },
+    {
+     "ref": "3 Nephi 12",
+     "theme": "The Sermon at the temple"
+    },
+    {
+     "ref": "3 Nephi 27",
+     "theme": "What manner of men ought ye to be"
+    },
+    {
+     "ref": "Ether 12",
+     "theme": "Faith, hope and charity"
+    },
+    {
+     "ref": "Moroni 10",
+     "theme": "Moroni's promise"
+    }
+   ]
+  },
+  "dc": {
+   "name": "Doctrine and Covenants",
+   "sets": [
+    {
+     "ref": "D&C 1:37-38",
+     "theme": "Search these commandments",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 8:2-3",
+     "theme": "In your mind and in your heart",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 18:10-11",
+     "theme": "The worth of souls",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 18:15-16",
+     "theme": "How great shall be your joy",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 19:16-19",
+     "theme": "Christ suffered for all",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 58:42-43",
+     "theme": "He who has repented, I remember no more",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 64:9-11",
+     "theme": "Forgive all men",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 76:22-24",
+     "theme": "The testimony of Jesus",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 82:10",
+     "theme": "I, the Lord, am bound",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 89:18-21",
+     "theme": "The Word of Wisdom promise",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 121:34-36",
+     "theme": "Many are called, few are chosen",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 130:22-23",
+     "theme": "The Godhead",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 131:1-4",
+     "theme": "The new and everlasting covenant of marriage",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 1:30",
+     "theme": "The only true and living church",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 6:36",
+     "theme": "Look unto me in every thought",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 10:5",
+     "theme": "Pray always",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 14:7",
+     "theme": "The greatest of all gifts of God",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 20:77",
+     "theme": "The sacrament prayer on the bread",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "D&C 25:12",
+     "theme": "The song of the heart is a prayer",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 29:10-11",
+     "theme": "The Second Coming",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 58:26-27",
+     "theme": "Anxiously engaged in a good cause",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 59:9-10",
+     "theme": "The Sabbath day",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 84:20-22",
+     "theme": "The power of godliness",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 84:33-38",
+     "theme": "The oath and covenant of the priesthood",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 88:118",
+     "theme": "Seek learning by study and by faith",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 88:123-124",
+     "theme": "Cease to be idle",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 121:41-42",
+     "theme": "Persuasion, longsuffering, kindness",
+     "sources": [
+      "sm2018"
+     ]
+    },
+    {
+     "ref": "D&C 121:45",
+     "theme": "Let thy bowels also be full of charity",
+     "sources": [
+      "conference"
+     ]
+    },
+    {
+     "ref": "D&C 130:18-19",
+     "theme": "Knowledge gained in this life",
+     "sources": [
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "D&C 4:2",
+     "theme": "Serve Him with all your heart",
+     "sources": []
+    },
+    {
+     "ref": "D&C 11:21",
+     "theme": "Treasure up my word",
+     "sources": []
+    },
+    {
+     "ref": "D&C 20:79",
+     "theme": "The sacrament prayer on the water",
+     "sources": []
+    },
+    {
+     "ref": "D&C 38:30",
+     "theme": "If ye are prepared ye shall not fear",
+     "sources": []
+    },
+    {
+     "ref": "D&C 42:12",
+     "theme": "Teach the principles of my gospel",
+     "sources": []
+    },
+    {
+     "ref": "D&C 64:33",
+     "theme": "Be not weary in well-doing",
+     "sources": []
+    }
+   ],
+   "chapters": [
+    {
+     "ref": "D&C 1",
+     "theme": "The Lord's preface"
+    },
+    {
+     "ref": "D&C 4",
+     "theme": "A marvelous work"
+    },
+    {
+     "ref": "D&C 6",
+     "theme": "Doubt not, fear not"
+    },
+    {
+     "ref": "D&C 8",
+     "theme": "The spirit of revelation"
+    },
+    {
+     "ref": "D&C 10",
+     "theme": "Pray always"
+    },
+    {
+     "ref": "D&C 18",
+     "theme": "The worth of souls"
+    },
+    {
+     "ref": "D&C 19",
+     "theme": "Christ's suffering; repent"
+    },
+    {
+     "ref": "D&C 20",
+     "theme": "Articles and covenants of the Church"
+    },
+    {
+     "ref": "D&C 25",
+     "theme": "Emma Smith's revelation"
+    },
+    {
+     "ref": "D&C 29",
+     "theme": "The Second Coming"
+    },
+    {
+     "ref": "D&C 38",
+     "theme": "If ye are prepared"
+    },
+    {
+     "ref": "D&C 45",
+     "theme": "Signs of the times"
+    },
+    {
+     "ref": "D&C 58",
+     "theme": "Anxiously engaged"
+    },
+    {
+     "ref": "D&C 59",
+     "theme": "The Sabbath day"
+    },
+    {
+     "ref": "D&C 64",
+     "theme": "Forgive all men"
+    },
+    {
+     "ref": "D&C 76",
+     "theme": "The degrees of glory"
+    },
+    {
+     "ref": "D&C 82",
+     "theme": "I, the Lord, am bound"
+    },
+    {
+     "ref": "D&C 84",
+     "theme": "The oath and covenant of the priesthood"
+    },
+    {
+     "ref": "D&C 88",
+     "theme": "The lamp; seek learning"
+    },
+    {
+     "ref": "D&C 89",
+     "theme": "The Word of Wisdom"
+    },
+    {
+     "ref": "D&C 93",
+     "theme": "Light and truth; grace for grace"
+    },
+    {
+     "ref": "D&C 121",
+     "theme": "Liberty Jail"
+    },
+    {
+     "ref": "D&C 122",
+     "theme": "All these things shall give thee experience"
+    },
+    {
+     "ref": "D&C 130",
+     "theme": "Truths of the Godhead and the next life"
+    },
+    {
+     "ref": "D&C 138",
+     "theme": "The vision of the redemption of the dead"
+    }
+   ]
+  },
+  "pogp": {
+   "name": "Pearl of Great Price",
+   "sets": [
+    {
+     "ref": "Moses 1:39",
+     "theme": "My work and my glory",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Joseph Smith—History 1:15-20",
+     "theme": "The First Vision",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Joseph Smith—History 1:17",
+     "theme": "This is My Beloved Son",
+     "sources": [
+      "sm2018",
+      "sm2003",
+      "conference"
+     ]
+    },
+    {
+     "ref": "Moses 7:18",
+     "theme": "They were of one heart and one mind",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Abraham 3:22-23",
+     "theme": "Noble and great ones",
+     "sources": [
+      "sm2018",
+      "sm2003"
+     ]
+    },
+    {
+     "ref": "Moses 1:10",
+     "theme": "Man is nothing",
+     "sources": []
+    },
+    {
+     "ref": "Moses 3:7",
+     "theme": "Man became a living soul",
+     "sources": []
+    },
+    {
+     "ref": "Moses 3:18",
+     "theme": "It is not good for man to be alone",
+     "sources": []
+    },
+    {
+     "ref": "Moses 4:1-4",
+     "theme": "Satan's plan",
+     "sources": []
+    },
+    {
+     "ref": "Moses 6:57",
+     "theme": "Repent and be baptized",
+     "sources": []
+    },
+    {
+     "ref": "Moses 6:63",
+     "theme": "All things are the likeness of Christ",
+     "sources": []
+    },
+    {
+     "ref": "Moses 7:69",
+     "theme": "Enoch's city is taken up",
+     "sources": []
+    },
+    {
+     "ref": "Moses 8:20",
+     "theme": "The faith of Noah",
+     "sources": []
+    },
+    {
+     "ref": "Abraham 2:8-11",
+     "theme": "The Abrahamic covenant",
+     "sources": []
+    },
+    {
+     "ref": "Abraham 3:25-26",
+     "theme": "Prove them herewith",
+     "sources": []
+    },
+    {
+     "ref": "Joseph Smith—Matthew 1:37",
+     "theme": "Whoso treasureth up my word",
+     "sources": []
+    },
+    {
+     "ref": "Joseph Smith—History 1:25",
+     "theme": "I had seen a vision",
+     "sources": []
+    },
+    {
+     "ref": "Joseph Smith—History 1:10-12",
+     "theme": "James 1:5 enters my heart",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:1-3",
+     "theme": "We believe in God and Christ",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:4",
+     "theme": "The first principles and ordinances",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:9",
+     "theme": "We believe all that God has revealed",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:11",
+     "theme": "Worship how, where, or what we may",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:12",
+     "theme": "Obeying the law",
+     "sources": []
+    },
+    {
+     "ref": "Articles of Faith 1:13",
+     "theme": "Virtuous, lovely, or of good report",
+     "sources": []
+    },
+    {
+     "ref": "Abraham 3:27",
+     "theme": "Here am I, send me",
+     "sources": []
+    }
+   ],
+   "chapters": [
+    {
+     "ref": "Moses 1",
+     "theme": "Moses sees God; my work and my glory"
+    },
+    {
+     "ref": "Moses 3",
+     "theme": "The creation of man"
+    },
+    {
+     "ref": "Moses 4",
+     "theme": "The Fall"
+    },
+    {
+     "ref": "Moses 5",
+     "theme": "Adam and Eve's family"
+    },
+    {
+     "ref": "Moses 6",
+     "theme": "Enoch, the gospel taught"
+    },
+    {
+     "ref": "Moses 7",
+     "theme": "Zion taken up"
+    },
+    {
+     "ref": "Moses 8",
+     "theme": "Noah"
+    },
+    {
+     "ref": "Abraham 1",
+     "theme": "Abraham's trials in Ur"
+    },
+    {
+     "ref": "Abraham 2",
+     "theme": "The Abrahamic covenant"
+    },
+    {
+     "ref": "Abraham 3",
+     "theme": "Premortal life; Noble and great ones"
+    },
+    {
+     "ref": "Abraham 4",
+     "theme": "The creation"
+    },
+    {
+     "ref": "Abraham 5",
+     "theme": "The creation completed"
+    },
+    {
+     "ref": "Joseph Smith—Matthew 1",
+     "theme": "Signs of the Second Coming"
+    },
+    {
+     "ref": "Joseph Smith—History 1",
+     "theme": "The First Vision and the Restoration"
+    },
+    {
+     "ref": "Articles of Faith 1",
+     "theme": "The thirteen Articles of Faith"
+    }
+   ]
+  }
+ }
+}
