@@ -13,6 +13,7 @@ struct BoxView: View {
     @State private var selectedID: String?
     @State private var query = ""
     @State private var managing: Card?
+    @State private var editing = false
     @AppStorage("mv.trayCompact") private var compact = false
 
     private var filed: [Card] { model.cards.sorted { $0.start < $1.start } }
@@ -52,6 +53,8 @@ struct BoxView: View {
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 30)
         }
         .background(Theme.bg)
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-boxEdit") { editing = true } }
+        .sheet(isPresented: $editing) { ManageBoxView() }
         .sheet(item: $managing) { card in ManageCardSheet(card: card) { selectedID = nil } }
     }
 
@@ -66,7 +69,12 @@ struct BoxView: View {
             .padding(.horizontal, 14).frame(minHeight: 46)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
-            Text(totals).font(.footnote).foregroundStyle(Theme.ink2).monospacedDigit()
+            HStack {
+                Text(totals).font(.footnote).foregroundStyle(Theme.ink2).monospacedDigit()
+                Spacer()
+                Button { editing = true } label: { Label("Edit box", systemImage: "checklist") }
+                    .font(.footnote.weight(.semibold)).frame(minHeight: 44)
+            }
         }
     }
 
@@ -288,6 +296,7 @@ struct ManageCardSheet: View {
                 Section {
                     Text("\(card.ref) · \(card.edition)").font(.headline)
                     Text("Starts \(Schedule.format(card.start)) · \(card.studies.count) study days").foregroundStyle(.secondary)
+                    Text("Added: \(card.source ?? "before tracking")").foregroundStyle(.secondary).font(.footnote)
                 }
                 Section("Move to a different start day") {
                     DatePicker("Start day", selection: $date, displayedComponents: .date)

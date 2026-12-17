@@ -29,6 +29,10 @@ struct Card: Codable, Identifiable, Hashable {
     var retry: Int?
     /// Unix seconds of the last local change. Used to merge edits from several devices.
     var updatedAt: Double = 0
+    /// How this card came into the box, in words ("Library", "Recommended set", "Recommended chapter", "Shared with me"). Nil for cards added before this was tracked.
+    var source: String?
+    /// Unix seconds when it was added.
+    var addedAt: Double?
 
     init(id: String, ref: String, bookName: String, chapter: Int, number: Int, edition: String, text: String, start: Int,
          studies: [Int] = []) {
@@ -50,6 +54,8 @@ struct Card: Codable, Identifiable, Hashable {
         ratings = try c.decodeIfPresent([String: String].self, forKey: .ratings) ?? [:]
         retry = try c.decodeIfPresent(Int.self, forKey: .retry)
         updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
+        source = try c.decodeIfPresent(String.self, forKey: .source)
+        addedAt = try c.decodeIfPresent(Double.self, forKey: .addedAt)
     }
 
     var stock: Stock { Stock(studyDays: studies.count) }

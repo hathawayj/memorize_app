@@ -2,6 +2,7 @@ import SwiftUI
 
 enum LibRoute: Hashable {
     case pack(String)
+    case recommended
     case book(String, String)
     case chapter(String, String, Int, Int?)   // pack, book, chapter, verse to show selected
 }
@@ -30,6 +31,7 @@ struct LibraryView: View {
                     if !hits.isEmpty || searched { results }
                     else {
                         if let cont = continueRoute { continueCard(cont) }
+                        if !packs.isEmpty { recommendedCard }
                         if let pack = onlyPack {
                             addCard
                             BookGrid(pack: pack) { path.append(.book(pack.id, $0.code)) }
@@ -44,6 +46,11 @@ struct LibraryView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: LibRoute.self) { route in
                 switch route {
+                case .recommended:
+                    RecommendedView { r in
+                        if onlyPack == nil { path.append(.pack(r.pack.id)) }
+                        path.append(.book(r.pack.id, r.book.code)); path.append(.chapter(r.pack.id, r.book.code, r.chapter, r.verses.first?.number))
+                    }
                 case .pack(let id):
                     if let pack = model.packs.packs[id] {
                         ScrollView { BookGrid(pack: pack) { path.append(.book(id, $0.code)) }.padding(18) }
@@ -67,6 +74,7 @@ struct LibraryView: View {
         .onDisappear { model.libraryDeep = false }
         .task {
             await model.packs.loadAll()
+            if ProcessInfo.processInfo.arguments.contains("-libRecommended"), path.isEmpty { path.append(.recommended) }
             // Test hook: -libOpen PSA:23:3 opens Psalm 23 with verse 3 selected; -libOpen PSA opens the chapter grid.
             if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-libOpen"), path.isEmpty,
                var spec = ProcessInfo.processInfo.arguments[safe: i + 1] {
@@ -196,6 +204,23 @@ struct LibraryView: View {
             if !model.packs.ready { HStack(spacing: 10) { ProgressView(); Text("Opening the rest…").font(.footnote).foregroundStyle(Theme.ink2) }.frame(minHeight: 44) }
             addCard
         }
+    }
+
+    private var recommendedCard: some View {
+        Button { path.append(.recommended) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "star.circle.fill").font(.title2).foregroundStyle(Theme.band)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recommended").font(.headline).foregroundStyle(Theme.ink)
+                    Text("200 verse sets and the best-loved chapters in each volume").font(.footnote).foregroundStyle(Theme.ink2).multilineTextAlignment(.leading)
+                }
+                Spacer(); Image(systemName: "chevron.right").foregroundStyle(Theme.ink2)
+            }
+            .padding(14).frame(minHeight: 60)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+        }
+        .buttonStyle(.plain)
     }
 
     private var addCard: some View {

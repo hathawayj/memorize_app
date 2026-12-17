@@ -2,7 +2,7 @@
 
 Written for: the app's maintainer, and anyone checking where the lists came from.
 
-Data: [`ios/MemoryVerse/Resources/Recommended.json`](../ios/MemoryVerse/Resources/Recommended.json). Not yet shown in the app.
+Data: [`ios/MemoryVerse/Resources/Recommended.json`](../ios/MemoryVerse/Resources/Recommended.json). Shown in the app under Library → Recommended.
 
 ## What it holds
 
@@ -36,6 +36,6 @@ Tag counts: sm2018 86, sm2003 86, popular 53, conference 20. 36 sets have no tag
 - The Bible lists use NIV or ESV wording for popularity. The app uses KJV.
 - Bundled KJV is missing 14 verses against the standard 31,102, including Malachi 4:6 (the set "Malachi 4:5-6" needs the imported KJV 2013 pack or a fix to the bundle).
 
-## Next
+## In the app
 
-A "Recommended" section in the Library: for each loaded volume, show its sets and chapters with an Add button. Sets whose text is not in a loaded pack stay hidden.
+Library → Recommended lists each loaded volume's sets and chapters. Tap to choose, then add. Items whose text is not in a loaded pack are hidden, and a set missing a verse in one edition falls back to another loaded edition. Cards remember how they were added ("Recommended set", "Library · whole chapter" and so on), shown in Box → Edit box.

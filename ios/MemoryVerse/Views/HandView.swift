@@ -191,6 +191,6 @@ struct HandView: View {
         guard let pack = await model.packs.load(PackLibrary.ids[0]),
               let book = pack.books.first(where: { $0.code == "PSA" }),
               let verse = book.verses.first(where: { $0.chapter == 23 && $0.number == 1 }) else { return }
-        _ = model.add([(pack, book, verse)])
+        _ = model.add([(pack, book, verse)], source: "Suggested first verse")
     }
 }

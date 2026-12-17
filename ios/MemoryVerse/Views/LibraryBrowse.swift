@@ -186,7 +186,7 @@ struct VerseList: View {
     }
 
     private func add() {
-        let added = model.add(pending.map { (pack, book, $0) })
+        let added = model.add(pending.map { (pack, book, $0) }, source: sel == nil ? "Library · whole chapter" : "Library · chosen verses")
         guard let first = added.first else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         note = "Scheduled \(added.count) new \(added.count == 1 ? "verse" : "verses"), one per day starting \(Schedule.format(first.start))."

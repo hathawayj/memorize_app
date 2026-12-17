@@ -130,14 +130,16 @@ final class AppModel: ObservableObject {
         var start = day
         for s in shared where !existing.contains(s.id) {
             while taken.contains(start) { start += 1 }
-            p.cards.append(Card(id: s.id, ref: s.ref, bookName: s.bookName, chapter: s.chapter, number: s.number, edition: s.edition, text: s.text, start: start))
+            var card = Card(id: s.id, ref: s.ref, bookName: s.bookName, chapter: s.chapter, number: s.number, edition: s.edition, text: s.text, start: start)
+            card.source = "Shared with me"; card.addedAt = Date().timeIntervalSince1970
+            p.cards.append(card)
             taken.insert(start); existing.insert(s.id); start += 1
         }
         profile = p
     }
 
     /// Files cards one per free day, starting today.
-    func add(_ verses: [(Pack, PackBook, PackVerse)]) -> [Card] {
+    func add(_ verses: [(Pack, PackBook, PackVerse)], source: String = "Library") -> [Card] {
         var p = profile
         var taken = Set(p.cards.map(\.start))
         var existing = Set(p.cards.map(\.id))
@@ -149,6 +151,7 @@ final class AppModel: ObservableObject {
             while taken.contains(start) { start += 1 }
             var card = candidate
             card.start = start
+            card.source = source; card.addedAt = Date().timeIntervalSince1970
             taken.insert(start); existing.insert(card.id)
             added.append(card)
             start += 1
@@ -173,6 +176,44 @@ final class AppModel: ObservableObject {
         var p = profile
         p.cards.removeAll { $0.id == card.id }
         p.handIndex = 0
+        profile = p
+    }
+
+    /// Removes any number of cards at once.
+    func removeCards(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        var p = profile
+        p.cards.removeAll { ids.contains($0.id) }
+        p.handIndex = 0
+        profile = p
+    }
+
+    /// Files the given cards, in this order, one per free day starting at `start`. Days used by other cards are skipped.
+    func reschedule(_ ids: [String], from start: Int) {
+        var p = profile
+        let moving = Set(ids)
+        var taken = Set(p.cards.filter { !moving.contains($0.id) }.map(\.start))
+        var d = start
+        for id in ids {
+            guard let i = p.cards.firstIndex(where: { $0.id == id }) else { continue }
+            while taken.contains(d) { d += 1 }
+            p.cards[i].start = d
+            p.cards[i].studies.removeAll { $0 < d }
+            p.cards[i].retry = nil
+            taken.insert(d); d += 1
+        }
+        profile = p
+    }
+
+    /// Cards that have not started yet and have no study days: the ones whose order can still be changed.
+    var upcoming: [Card] { cards.filter { $0.start > day && $0.studies.isEmpty }.sorted { $0.start < $1.start } }
+
+    /// Gives the upcoming cards the same start days they have now, handed out in a new order.
+    func setUpcomingOrder(_ ids: [String]) {
+        var p = profile
+        let days = ids.compactMap { id in p.cards.first { $0.id == id }?.start }.sorted()
+        guard days.count == ids.count else { return }
+        for (id, d) in zip(ids, days) { if let i = p.cards.firstIndex(where: { $0.id == id }) { p.cards[i].start = d } }
         profile = p
     }
 
@@ -206,6 +247,7 @@ final class AppModel: ObservableObject {
             for d in start...day where Schedule.phase(start: start, today: d) != nil && d < day && (d &* 7 &+ start) % 9 != 0 {
                 card.studies.append(d)
             }
+            card.source = "Example"
             example.cards.append(card)
             start += 1
         }
