@@ -23,6 +23,7 @@ struct MemoryVerseApp: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("-sampleData") && !model.hasExampleBox { await model.addExampleBox(select: true) }
                     if ProcessInfo.processInfo.arguments.contains("-gameSelfTest") { NSLog("GAMETEST %@", GameEngine.selfTest()) }
+                    if ProcessInfo.processInfo.arguments.contains("-shareSelfTest") { NSLog("SHARETEST %@", model.shareSelfTest()) }
                     // Test hook: -importFile /path/to/file.epub reads that file as if it was opened in the app.
                     if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-importFile"), let path = ProcessInfo.processInfo.arguments[safe: i + 1] {
                         model.pendingImport = [URL(fileURLWithPath: path)]; model.tab = .library

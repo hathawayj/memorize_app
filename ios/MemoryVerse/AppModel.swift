@@ -122,20 +122,51 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Copies verses someone shared into this profile's box, filed one per free day starting today.
-    func addShared(_ shared: [SharedCard]) {
+    enum ShareImport {
+        /// Use the planned start days exactly as the sender had them.
+        case theirDates
+        /// Keep the gaps between their start days, but begin on this day.
+        case sameSpacing(from: Int)
+        /// Ignore their dates: one per free day from this day, in their order.
+        case perDay(from: Int)
+    }
+
+    /// Copies verses someone shared into this profile's box. Cards you already have are skipped.
+    /// A start day that is already used by another card moves to the next free day. Returns the cards added.
+    @discardableResult
+    func addShared(_ shared: [SharedCard], from owner: String, how: ShareImport) -> [Card] {
         var p = profile
         var taken = Set(p.cards.map(\.start))
         var existing = Set(p.cards.map(\.id))
-        var start = day
-        for s in shared where !existing.contains(s.id) {
-            while taken.contains(start) { start += 1 }
-            var card = Card(id: s.id, ref: s.ref, bookName: s.bookName, chapter: s.chapter, number: s.number, edition: s.edition, text: s.text, start: start)
-            card.source = "Shared with me"; card.addedAt = Date().timeIntervalSince1970
-            p.cards.append(card)
-            taken.insert(start); existing.insert(s.id); start += 1
+        let ordered = shared.enumerated().sorted { a, b in
+            switch (a.element.start, b.element.start) {
+            case let (x?, y?): return x == y ? a.offset < b.offset : x < y
+            case (nil, nil): return a.offset < b.offset
+            case (_?, nil): return true
+            case (nil, _?): return false
+            }
+        }.map(\.element)
+        let base = ordered.compactMap(\.start).min()
+        var floor = day
+        var added: [Card] = []
+        for s in ordered where !existing.contains(s.id) {
+            var wanted: Int
+            switch how {
+            case .theirDates: wanted = s.start ?? floor
+            case .sameSpacing(let from): wanted = s.start.map { $0 - (base ?? $0) + from } ?? floor
+            case .perDay(let from): wanted = max(floor, from)
+            }
+            if case .perDay = how {} else if wanted < floor && s.start == nil { wanted = floor }
+            while taken.contains(wanted) { wanted += 1 }
+            var card = Card(id: s.id, ref: s.ref, bookName: s.bookName, chapter: s.chapter, number: s.number, edition: s.edition, text: s.text, start: wanted)
+            card.source = "Shared by \(owner)"; card.addedAt = Date().timeIntervalSince1970
+            added.append(card)
+            taken.insert(wanted); existing.insert(s.id)
+            if case .perDay = how { floor = wanted + 1 } else { floor = max(floor, wanted + 1) }
         }
+        p.cards += added
         profile = p
+        return added
     }
 
     /// Files cards one per free day, starting today.
@@ -261,5 +292,26 @@ final class AppModel: ObservableObject {
         state.profiles.removeAll { $0.isExample }
         if state.profiles.isEmpty { state.profiles = [Profile(name: "Me")] }
         if !state.profiles.contains(where: { $0.id == state.activeID }) { state.activeID = (real ?? state.profiles[0]).id }
+    }
+
+    /// Debug: brings shared cards in by each method and reports the start days, then puts the box back.
+    func shareSelfTest() -> String {
+        let saved = state
+        defer { state = saved }
+        func shared(_ n: Int, _ start: Int?) -> SharedCard {
+            SharedCard(id: "t|\(n)", ref: "Test \(n):1", bookName: "Test", chapter: n, number: 1, edition: "T", text: "x", start: start, studies: nil)
+        }
+        let d = day
+        let cards = [shared(3, d + 12), shared(1, d + 10), shared(2, d + 10), shared(4, nil)]
+        var out: [String] = []
+        for (name, how) in [("theirs", ShareImport.theirDates), ("spacing", .sameSpacing(from: d + 100)), ("perDay", .perDay(from: d + 200))] {
+            state = saved
+            let added = addShared(cards, from: "Sam", how: how)
+            out.append("\(name)=" + added.map { "\($0.number == 1 ? $0.chapter : 0):\($0.start - d)" }.joined(separator: ",") + " src=\(added.first?.source ?? "-")")
+        }
+        state = saved
+        _ = addShared([shared(1, d + 5)], from: "Sam", how: .theirDates)
+        out.append("dup=" + String(addShared([shared(1, d + 5)], from: "Sam", how: .theirDates).count))
+        return out.joined(separator: " | ")
     }
 }

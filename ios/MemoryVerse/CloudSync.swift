@@ -140,10 +140,10 @@ final class CloudSync: ObservableObject {
     // MARK: Sharing (owner side)
 
     /// Publishes a snapshot and creates the CloudKit share. The caller presents the system invitation sheet.
-    func createShare(level: ShareLevel, label: String, live: Bool) async throws -> CKShare {
+    func createShare(level: ShareLevel, label: String, live: Bool, only: Set<String>? = nil) async throws -> CKShare {
         guard let model else { throw CKError(.internalError) }
         let profile = model.profile
-        let snapshot = SharedSnapshot.make(profile: profile, level: level, day: model.day)
+        let snapshot = SharedSnapshot.make(profile: profile, level: level, day: model.day, only: only)
         let root = CKRecord(recordType: "Share", recordID: CKRecord.ID(recordName: UUID().uuidString, zoneID: zoneID))
         root["level"] = level.rawValue as CKRecordValue
         root["ownerName"] = profile.name as CKRecordValue

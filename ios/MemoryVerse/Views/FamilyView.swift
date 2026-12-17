@@ -174,23 +174,26 @@ struct AtticBox: View {
 // MARK: Creating a share
 
 struct CreateShareSheet: View {
+    /// When set, only these cards are shared (chosen in Edit box). The week level is not offered then.
+    var only: Set<String>? = nil
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var cloud = CloudSync.shared
-    @State private var level = ShareLevel.week
+    @State private var level = ShareLevel.plan
     @State private var label = ""
     @State private var live = true
     @State private var working = false
     @State private var error = ""
     @State private var pending: CKShare?
 
-    private var count: Int { SharedSnapshot.make(profile: model.profile, level: level, day: model.day).cards.count }
+    private var count: Int { SharedSnapshot.make(profile: model.profile, level: level, day: model.day, only: only).cards.count }
+    private var levels: [ShareLevel] { only == nil ? ShareLevel.allCases : ShareLevel.allCases.filter { $0 != .week } }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("What to share") {
-                    Picker("Share", selection: $level) { ForEach(ShareLevel.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline).labelsHidden()
+                    Picker("Share", selection: $level) { ForEach(levels) { Text($0.title).tag($0) } }.pickerStyle(.inline).labelsHidden()
                     Text(SharedSnapshot.summary(level: level, count: count)).font(.callout)
                 }
                 Section("Who is it for?") {
@@ -222,7 +225,7 @@ struct CreateShareSheet: View {
         working = true; error = ""
         Task {
             defer { working = false }
-            do { pending = try await cloud.createShare(level: level, label: label.trimmingCharacters(in: .whitespaces), live: live) }
+            do { pending = try await cloud.createShare(level: level, label: label.trimmingCharacters(in: .whitespaces), live: live, only: only) }
             catch { self.error = "Could not create the invitation: \(error.localizedDescription)" }
         }
     }

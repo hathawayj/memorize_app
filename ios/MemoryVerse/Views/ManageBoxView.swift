@@ -17,6 +17,7 @@ struct ManageBoxView: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var clearAll = false
+    @State private var sharing = false
 
     private var cards: [Card] {
         let term = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -61,6 +62,7 @@ struct ManageBoxView: View {
                 Button("Delete all \(model.cards.count) cards", role: .destructive) { model.removeCards(Set(model.cards.map(\.id))); selection = [] }
             } message: { Text("Study history goes with them. This can't be undone.") }
             .sheet(isPresented: $rescheduling) { rescheduleSheet }
+            .sheet(isPresented: $sharing) { CreateShareSheet(only: selection) }
             .alert("Rename box", isPresented: $renaming) {
                 TextField("Name", text: $newName)
                 Button("Save") { let n = newName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { model.rename(n) } }
@@ -131,11 +133,13 @@ struct ManageBoxView: View {
 
     private var selectionBar: some View {
         HStack(spacing: 10) {
-            Text("\(selection.count) selected").font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text("\(selection.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
             Spacer()
+            Button("Share") { sharing = true }.buttonStyle(.bordered)
             Button("Reschedule…") { restart = Schedule.date(max(model.day, 0)); rescheduling = true }.buttonStyle(.bordered)
             Button("Delete", role: .destructive) { confirmDelete = ("Delete \(selection.count) selected?", selection) }.buttonStyle(.borderedProminent).tint(.red)
         }
+        .controlSize(.small).lineLimit(1)
         .padding(.horizontal, 16).padding(.vertical, 10).background(.regularMaterial)
     }
 
