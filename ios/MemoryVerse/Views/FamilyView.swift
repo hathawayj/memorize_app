@@ -6,11 +6,15 @@ struct FamilyView: View {
     @ObservedObject private var cloud = CloudSync.shared
     @State private var showCreate = false
     @State private var selected: ReceivedShare?
+    @State private var hosting = false
+    @State private var joining = false
+    @State private var mementos = MementoShelf.load()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Friends & Family").font(.verse(36, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                gameNight
                 statusRow
                 attic
                 mine
@@ -20,7 +24,45 @@ struct FamilyView: View {
         .background(Theme.bg)
         .refreshable { await cloud.syncNow() }
         .sheet(isPresented: $showCreate) { CreateShareSheet() }
+        .fullScreenCover(isPresented: $hosting, onDismiss: { mementos = MementoShelf.load() }) { GameHostView() }
+        .sheet(isPresented: $joining) { GameJoinView() }
+        .onAppear {
+            mementos = MementoShelf.load()
+            if ProcessInfo.processInfo.arguments.contains("-gameDemo") { hosting = true }
+        }
         .sheet(item: $selected) { SharedDetailView(share: $0) }
+    }
+
+    private var gameNight: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "gamecontroller.fill").foregroundStyle(Theme.accent)
+                Text("Family game night").font(.verse(24, relativeTo: .title3)).foregroundStyle(Theme.ink)
+            }
+            Text("Play with the verses you're learning. The TV is the board and every phone is a controller.").font(.footnote).foregroundStyle(Theme.ink2)
+            HStack(spacing: 10) {
+                Button { hosting = true } label: { Text("Host a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                Button { joining = true } label: { Text("Join a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.bordered).tint(Theme.accent)
+            }
+            if !mementos.isEmpty {
+                Text("Mementos").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.top, 4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(mementos) { m in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(m.ref).font(.verse(18, relativeTo: .headline)).foregroundStyle(Theme.cardInk)
+                                Text(m.names.joined(separator: ", ")).font(.caption2).foregroundStyle(Theme.cardInk2).lineLimit(1)
+                                Text(m.date.formatted(date: .abbreviated, time: .omitted)).font(.caption2).foregroundStyle(Theme.cardInk2)
+                            }
+                            .padding(12).frame(width: 170, alignment: .leading).background(Theme.paper(.cream), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(alignment: .topTrailing) { Ribbon().fill(Theme.band).frame(width: 10, height: 24).padding(.trailing, 10) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16).background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line))
     }
 
     private var statusRow: some View {

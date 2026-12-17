@@ -33,6 +33,14 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification]
+        NSLocalNetworkUsageDescription: MemoryVerse finds the family game on your Wi-Fi so phones can join each other. Nothing leaves your home network.
+        NSBonjourServices: [_mvgame._tcp, _mvgame._udp]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - UISceneConfigurationName: TV
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).TVSceneDelegate
         CFBundleDocumentTypes:
           - CFBundleTypeName: Scripture
             CFBundleTypeRole: Viewer

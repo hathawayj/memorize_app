@@ -1,6 +1,10 @@
 # Family game: memorize and discuss together
 
-Status: **design only, nothing built.** Drafted December 2026 from a brainstorm with the family's needs in mind.
+Status: **first version built** (December 2026): Blank Out, Scramble, Where Is It?, Chain Recite, Say It and Discuss; reading levels;
+scoring Off / Team / Individual / Both per game; the TV board; phones joining over the local network; mementos. Checked with a headless
+self-test (a full session at all three levels) and in the simulator. **Not yet tried on real phones together or on a real TV.**
+Still to build: Whose Word?, Draw it / Act it, Defend the Box, Say It with speech recognition, an Apple TV app.
+Code: `ios/MemoryVerse/Game/` (`GameEngine` = rules, `GameTV` = the TV, `GameNet` = phones, `GameViews` = host and player screens).
 
 ## What it is
 

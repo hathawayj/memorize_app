@@ -69,6 +69,14 @@ final class AppModel: ObservableObject {
         state.countReview(cardID: card.id, day: day, advance: advance)
     }
 
+    /// A right answer in the family game counts as that person's review for today.
+    func credit(profile id: UUID, cardID: String) {
+        guard let i = state.profiles.firstIndex(where: { $0.id == id }),
+              let j = state.profiles[i].cards.firstIndex(where: { $0.id == cardID }),
+              !state.profiles[i].cards[j].studied(on: day) else { return }
+        state.profiles[i].cards[j].studies.append(day)
+    }
+
     func rate(_ card: Card, _ value: String) {
         var p = profile
         guard let i = p.cards.firstIndex(where: { $0.id == card.id }) else { return }
@@ -177,27 +185,39 @@ final class AppModel: ObservableObject {
     }
     func rename(_ name: String) { profile.name = name }
 
-    /// A year of simulated history so the Box and Hand have something to show.
-    func loadSampleHistory() async {
+    var hasExampleBox: Bool { state.profiles.contains { $0.isExample } }
+
+    /// Adds (or refreshes) a separate "Example box" with a year of simulated practice. Your own verses are never touched.
+    /// It stays out of iCloud, sharing and the family game. Pass `select: true` to look at it straight away.
+    func addExampleBox(select: Bool = false) async {
         await packs.loadAll()
         guard let kjv = packs.packs[PackLibrary.ids[0]] else { return }
         var verses: [(Pack, PackBook, PackVerse)] = []
-        for (pack, code, chapters) in [(kjv, "PSA", [23, 1, 91, 121]), (kjv, "JHN", [3]), (kjv, "ROM", [8]), (kjv, "MAT", [5, 6]), (kjv, "PRO", [3])] as [(Pack, String, [Int])] {
-            guard let book = pack.books.first(where: { $0.code == code }) else { continue }
-            for chapter in chapters { for verse in book.verses(in: chapter) { verses.append((pack, book, verse)) } }
+        for (code, chapters) in [("PSA", [23, 1, 91, 121]), ("JHN", [3]), ("ROM", [8]), ("MAT", [5, 6]), ("PRO", [3])] as [(String, [Int])] {
+            guard let book = kjv.books.first(where: { $0.code == code }) else { continue }
+            for chapter in chapters { for verse in book.verses(in: chapter) { verses.append((kjv, book, verse)) } }
         }
-        var p = Profile(name: profile.name)
-        p.id = profile.id
+        var example = state.profiles.first(where: \.isExample) ?? Profile(name: "Example box")
+        example.isExample = true
+        example.cards = []
         var start = day - 200
         for (pack, book, verse) in verses.prefix(200) {
             var card = pack.card(book: book, verse: verse, start: start)
             for d in start...day where Schedule.phase(start: start, today: d) != nil && d < day && (d &* 7 &+ start) % 9 != 0 {
                 card.studies.append(d)
             }
-            p.cards.append(card)
+            example.cards.append(card)
             start += 1
         }
-        profile = p
-        tab = .hand
+        if let i = state.profiles.firstIndex(where: { $0.id == example.id }) { state.profiles[i] = example } else { state.profiles.append(example) }
+        if select { state.activeID = example.id; tab = .hand }
+    }
+
+    /// Deletes the example box. If you were looking at it, you go back to your own profile.
+    func removeExampleBox() {
+        let real = state.profiles.first { !$0.isExample }
+        state.profiles.removeAll { $0.isExample }
+        if state.profiles.isEmpty { state.profiles = [Profile(name: "Me")] }
+        if !state.profiles.contains(where: { $0.id == state.activeID }) { state.activeID = (real ?? state.profiles[0]).id }
     }
 }

@@ -109,7 +109,7 @@ final class CloudSync: ObservableObject {
         guard let model else { return }
         var records: [CKRecord] = []
         var hashes: [String: Int] = [:]
-        for profile in model.state.profiles {
+        for profile in model.state.profiles where !profile.isExample {
             guard let data = try? JSONEncoder().encode(profile) else { continue }
             let hash = data.hashValue
             if lastPushed[profile.id.uuidString] == hash { continue }

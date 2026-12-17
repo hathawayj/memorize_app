@@ -77,6 +77,8 @@ struct Profile: Codable, Identifiable, Hashable {
     /// Removed card ids with the time they were removed, so a removal wins over an older copy on another device.
     var removed: [String: Double] = [:]
     var shares: [OwnedShare] = []
+    /// A practice box with simulated history, so someone can see how the app fills. Never synced, shared, or played with.
+    var isExample = false
 
     init(id: UUID = UUID(), name: String, cards: [Card] = []) {
         self.id = id; self.name = name; self.cards = cards
@@ -92,6 +94,7 @@ struct Profile: Codable, Identifiable, Hashable {
         updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
         removed = try c.decodeIfPresent([String: Double].self, forKey: .removed) ?? [:]
         shares = try c.decodeIfPresent([OwnedShare].self, forKey: .shares) ?? []
+        isExample = try c.decodeIfPresent(Bool.self, forKey: .isExample) ?? false
     }
 
     func hand(on day: Int) -> [Card] { cards.filter { $0.isDue(on: day) } }

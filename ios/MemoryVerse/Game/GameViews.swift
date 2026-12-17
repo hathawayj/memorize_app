@@ -1,0 +1,375 @@
+import SwiftUI
+
+// MARK: A person's phone screen
+
+/// One player's screen. The same view runs on the host phone and on a joined phone; the level sets text size and help.
+struct PlayerScreenView: View {
+    let screen: PlayerScreen
+    let level: ReadingLevel
+    let submit: (_ index: Int?, _ order: [Int]?, _ text: String?, _ done: Bool?) -> Void
+    @State private var typed = ""
+    @State private var picked: [Int] = []
+    @StateObject private var speaker = Speaker()
+    private var k: CGFloat { level.textScale }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(screen.title).font(.system(size: 14 * k, weight: .semibold)).tracking(1.5).textCase(.uppercase).foregroundStyle(Theme.ink2)
+                Spacer()
+                if let score = screen.score { Label("\(score)", systemImage: "star.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent) }
+            }
+            if let good = screen.good {
+                Label(screen.title, systemImage: good ? "checkmark.circle.fill" : "arrow.uturn.right.circle.fill")
+                    .font(.system(size: 22 * k, weight: .semibold)).foregroundStyle(good ? Theme.ok : Theme.band)
+            }
+            if !screen.prompt.isEmpty { Text(screen.prompt).font(.system(size: 20 * k, weight: .semibold)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true) }
+            if let p = screen.passage {
+                Text(p).font(.custom("SortsMillGoudy-Regular", fixedSize: 24 * k)).foregroundStyle(Theme.cardInk).lineSpacing(5 * k)
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.paper(.ivory), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            if let f = screen.feedback { Text(f).font(.system(size: 18 * k)).foregroundStyle(Theme.ink2).fixedSize(horizontal: false, vertical: true) }
+            controls
+            if !screen.speak.isEmpty && screen.mode != .wait {
+                Button { speaker.speaking ? speaker.stop() : speaker.speak(screen.speak) } label: {
+                    Label(speaker.speaking ? "Stop" : "Read to me", systemImage: speaker.speaking ? "speaker.slash" : "speaker.wave.2").frame(minHeight: 44)
+                }.buttonStyle(.bordered).tint(Theme.accent)
+            }
+        }
+        .onChange(of: screen) { _, _ in typed = ""; picked = []; speaker.stop() }
+    }
+
+    @ViewBuilder private var controls: some View {
+        switch screen.mode {
+        case .choose, .say:
+            VStack(spacing: 10) {
+                ForEach(Array(screen.choices.enumerated()), id: \.offset) { i, c in
+                    Button { submit(i, nil, nil, screen.mode == .say ? true : nil) } label: {
+                        Text(c).font(.system(size: 20 * k, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 56 * k).padding(.horizontal, 8)
+                    }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                }
+            }
+        case .type:
+            VStack(spacing: 10) {
+                TextField("Missing word", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .font(.system(size: 22 * k)).padding(14).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line)).submitLabel(.done).onSubmit { send() }
+                Button { send() } label: { Text("Check").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }
+                    .buttonStyle(.borderedProminent).tint(Theme.accent).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        case .order:
+            VStack(alignment: .leading, spacing: 10) {
+                if !picked.isEmpty {
+                    Text(picked.map { screen.tiles[$0] }.joined(separator: " ")).font(.custom("SortsMillGoudy-Regular", fixedSize: 22 * k)).foregroundStyle(Theme.ink)
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                }
+                ForEach(Array(screen.tiles.enumerated()), id: \.offset) { i, t in
+                    Button { if !picked.contains(i) { picked.append(i) } } label: {
+                        Text(t).font(.system(size: 19 * k)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 48 * k, alignment: .leading).padding(.horizontal, 12)
+                    }.buttonStyle(.bordered).tint(picked.contains(i) ? Theme.ink2 : Theme.accent).disabled(picked.contains(i))
+                }
+                HStack {
+                    Button("Undo") { _ = picked.popLast() }.buttonStyle(.bordered).disabled(picked.isEmpty).frame(minHeight: 44)
+                    Button { submit(nil, picked, nil, nil) } label: { Text("Check").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }
+                        .buttonStyle(.borderedProminent).tint(Theme.accent).disabled(picked.count != screen.tiles.count)
+                }
+            }
+        default: EmptyView()
+        }
+    }
+
+    private func send() { let t = typed.trimmingCharacters(in: .whitespaces); if !t.isEmpty { submit(nil, nil, t, nil) } }
+}
+
+// MARK: Who is playing on this phone
+
+struct LocalPlayersEditor: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var players: [Player]
+    @State private var guest = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(model.state.profiles.filter { !$0.isExample }) { prof in
+                let on = players.first { $0.profileID == prof.id }
+                HStack {
+                    Button { toggle(prof) } label: {
+                        Label(prof.name, systemImage: on == nil ? "circle" : "checkmark.circle.fill").foregroundStyle(on == nil ? Theme.ink2 : Theme.accent).frame(minHeight: 44)
+                    }.buttonStyle(.plain)
+                    Spacer()
+                    if let on { levelMenu(on) }
+                }
+            }
+            ForEach(players.filter { $0.profileID == nil }) { g in
+                HStack { Label(g.name, systemImage: "person.fill").foregroundStyle(Theme.ink); Spacer(); levelMenu(g)
+                    Button { players.removeAll { $0.id == g.id } } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44) }.accessibilityLabel("Remove \(g.name)") }
+            }
+            HStack {
+                TextField("Add a guest", text: $guest).textInputAutocapitalization(.words)
+                Button("Add") { let n = guest.trimmingCharacters(in: .whitespaces); if !n.isEmpty { players.append(Player(name: n)); guest = "" } }.disabled(guest.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 12).frame(minHeight: 48).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    private func toggle(_ prof: Profile) {
+        if let i = players.firstIndex(where: { $0.profileID == prof.id }) { players.remove(at: i) }
+        else { players.append(Player(id: prof.id, name: prof.name, level: ReadingLevel.saved(for: prof.id), profileID: prof.id)) }
+    }
+
+    private func levelMenu(_ p: Player) -> some View {
+        Menu {
+            ForEach(ReadingLevel.allCases) { l in
+                Button { set(l, for: p) } label: { Text(l.title + (l == p.level ? "  ✓" : "")) }
+            }
+        } label: { Text(p.level.title).font(.footnote.weight(.semibold)).padding(.horizontal, 10).frame(minHeight: 36).background(Theme.surface2, in: Capsule()) }
+    }
+
+    private func set(_ l: ReadingLevel, for p: Player) {
+        if let i = players.firstIndex(where: { $0.id == p.id }) { players[i].level = l }
+        if let pid = p.profileID { ReadingLevel.save(l, for: pid) }
+    }
+}
+
+// MARK: Host
+
+struct GameHostView: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject private var engine = GameEngine.shared
+    @ObservedObject private var net = GameNet.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var local: [Player] = []
+    @State private var picked: Set<String> = []
+    @State private var plan: Set<GameKind> = [.blankOut, .whereIsIt, .discuss]
+    @State private var acting: UUID?
+    @State private var showTV = false
+    @State private var note = ""
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if engine.phase == .lobby { setup } else { running }
+                }.padding(18)
+            }
+            .background(Theme.bg)
+            .navigationTitle("Family game").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { close() } } }
+            .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine) }
+        }
+        .onAppear(perform: begin)
+    }
+
+    private func begin() {
+        if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
+        if picked.isEmpty, let c = model.hand.first ?? model.cards.first { picked = [c.id] }
+        engine.reset()
+        GameNet.shared.host(name: model.profile.name, code: engine.code, engine: engine)
+        net.onJoin = { _ in sync() }
+        net.onLeave = { _ in sync() }
+        net.onAnswer = { engine.submit($0) }
+        engine.onCredit = { p, card in
+            if let peer = p.peer { net.sendCredit(peer: peer, player: p.id, card: card) }
+            else if let pid = p.profileID { model.credit(profile: pid, cardID: card) }
+        }
+        sync()
+        if ProcessInfo.processInfo.arguments.contains("-gameDemo") { Task { try? await Task.sleep(nanoseconds: 2_000_000_000); demo() } }
+    }
+
+    private func sync() {
+        guard engine.phase == .lobby else { return }
+        engine.players = local + net.phones.values.flatMap { $0 }
+        engine.reset()
+        acting = acting ?? local.first?.id
+    }
+
+    private func close() { engine.reset(); GameNet.shared.stop(); dismiss() }
+
+    // Setup
+
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            section("Verses") {
+                if model.cards.isEmpty { Text("Add a verse in the Library first.").foregroundStyle(Theme.ink2) }
+                ForEach(Array(model.hand.prefix(1) + model.cards.filter { c in !model.hand.prefix(1).contains { $0.id == c.id } }.prefix(7))) { c in
+                    Button { if picked.contains(c.id) { picked.remove(c.id) } else { picked.insert(c.id) } } label: {
+                        HStack { Image(systemName: picked.contains(c.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(picked.contains(c.id) ? Theme.accent : Theme.ink2)
+                            Text(c.ref).foregroundStyle(Theme.ink); Spacer() }.frame(minHeight: 44)
+                    }.buttonStyle(.plain)
+                }
+            }
+            section("On this phone") { LocalPlayersEditor(players: $local).onChange(of: local) { _, _ in sync() } }
+            section("On other phones") {
+                if net.phones.isEmpty {
+                    Text("Others open MemoryVerse › Family › Join a game and enter the code \(engine.code).").font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                ForEach(Array(net.phones.keys.sorted()), id: \.self) { k in
+                    Text("\(k.split(separator: "·").first.map(String.init) ?? k): \((net.phones[k] ?? []).map(\.name).joined(separator: ", "))").foregroundStyle(Theme.ink)
+                }
+            }
+            section("Games") {
+                ForEach(GameKind.allCases) { g in
+                    HStack(alignment: .top, spacing: 10) {
+                        Button { if plan.contains(g) { plan.remove(g) } else { plan.insert(g) } } label: {
+                            Image(systemName: plan.contains(g) ? "checkmark.square.fill" : "square").foregroundStyle(plan.contains(g) ? Theme.accent : Theme.ink2).frame(width: 36, height: 44)
+                        }.accessibilityLabel(g.title)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(g.title).font(.headline).foregroundStyle(Theme.ink)
+                            Text(g.blurb).font(.footnote).foregroundStyle(Theme.ink2)
+                            if plan.contains(g), g.scoreModes.count > 1 {
+                                Picker("Scoring", selection: Binding(get: { engine.modes[g] ?? .team }, set: { engine.modes[g] = $0 })) {
+                                    ForEach(g.scoreModes) { Text($0.title).tag($0) }
+                                }.pickerStyle(.segmented)
+                            }
+                        }
+                    }
+                }
+            }
+            if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Theme.band) }
+            Button { startGame() } label: { Text("Start").font(.headline).frame(maxWidth: .infinity, minHeight: 52) }
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
+            Button { showTV = true } label: { Label("Show the TV on this phone", systemImage: "tv").frame(minHeight: 44) }.buttonStyle(.bordered)
+            Text("To show it on a TV, start Screen Mirroring from Control Center, pick the TV, and stay in this app.").font(.footnote).foregroundStyle(Theme.ink2)
+        }
+    }
+
+    private func startGame() {
+        let verses = model.cards.filter { picked.contains($0.id) }.map { GameVerse(id: $0.id, ref: $0.ref, text: $0.text) }
+        guard !verses.isEmpty else { note = "Pick at least one verse."; return }
+        guard !engine.players.isEmpty else { note = "Choose who is playing."; return }
+        let chosen = GameKind.allCases.filter { plan.contains($0) }
+        guard !chosen.isEmpty else { note = "Pick at least one game."; return }
+        note = ""
+        engine.verses = verses
+        engine.plan = chosen
+        engine.start()
+    }
+
+    // Running
+
+    private var running: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GameTVView(engine: engine).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                .onTapGesture { showTV = true }
+            HStack(spacing: 10) {
+                Button { engine.next() } label: { Text(nextTitle).font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                Button("End") { engine.end() }.buttonStyle(.bordered).frame(minHeight: 50)
+            }
+            if engine.phase == .wrap, let m = engine.memento { Label("A memento of \(m.ref) is on the Family shelf.", systemImage: "archivebox").font(.footnote).foregroundStyle(Theme.ink2) }
+            let mine = engine.players.filter { $0.peer == nil }
+            if mine.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack { ForEach(mine) { p in
+                        Button(p.name) { acting = p.id }.buttonStyle(.bordered).tint(acting == p.id ? Theme.accent : Theme.ink2)
+                    } }
+                }
+            }
+            if let p = mine.first(where: { $0.id == acting }) ?? mine.first, let s = engine.screens[p.id] {
+                PlayerScreenView(screen: s, level: p.level) { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }
+            }
+        }
+    }
+
+    private var nextTitle: String {
+        switch engine.phase {
+        case .read: "Begin"
+        case .play: engine.roundOpen ? "Reveal" : "Next"
+        case .between: "Next game"
+        case .discuss: "Next"
+        case .wrap: "Play again"
+        case .lobby: "Start"
+        }
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2); content() }
+    }
+
+    private func demo() {
+        local = [Player(name: "Josh", level: .reader), Player(name: "Ava", level: .learning), Player(name: "Sam", level: .listener)]
+        picked = Set(model.cards.prefix(1).map(\.id)); acting = local.first?.id; sync()
+        let args = ProcessInfo.processInfo.arguments
+        let steps = args.firstIndex(of: "-gameSteps").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
+        startGame()
+        for _ in 0..<steps { engine.next() }
+    }
+}
+
+private struct TVFull: View {
+    @ObservedObject var engine: GameEngine
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            GameTVView(engine: engine).frame(maxHeight: .infinity)
+            Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white.opacity(0.8)).frame(width: 50, height: 50) }.accessibilityLabel("Close TV")
+        }
+    }
+}
+
+// MARK: Join
+
+struct GameJoinView: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject private var net = GameNet.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var local: [Player] = []
+    @State private var code = ""
+    @State private var choosing: FoundHost?
+    @State private var acting: UUID?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if net.joined == nil { finder } else { playing }
+                }.padding(18)
+            }
+            .background(Theme.bg)
+            .navigationTitle("Join a game").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { net.stop(); dismiss() } } }
+        }
+        .onAppear {
+            if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
+            acting = local.first?.id
+            net.browse(name: model.profile.name)
+            net.onCredit = { player, card in
+                if let pid = local.first(where: { $0.id == player })?.profileID { model.credit(profile: pid, cardID: card) }
+            }
+        }
+    }
+
+    private var finder: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Who is playing on this phone?").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2)
+            LocalPlayersEditor(players: $local)
+            Text("Games nearby").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.top, 8)
+            if net.hosts.isEmpty { HStack(spacing: 10) { ProgressView(); Text("Looking for a game on your Wi-Fi…").foregroundStyle(Theme.ink2) } }
+            ForEach(net.hosts) { h in
+                Button { choosing = h } label: {
+                    HStack { Image(systemName: "tv"); Text("\(h.name)'s game").font(.headline); Spacer(); Image(systemName: "chevron.right") }
+                        .padding(14).frame(minHeight: 56).background(Theme.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+                }.buttonStyle(.plain)
+            }
+            if !net.message.isEmpty { Text(net.message).font(.footnote).foregroundStyle(Theme.ink2) }
+        }
+        .alert("Enter the code on the TV", isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } })) {
+            TextField("Code", text: $code).keyboardType(.numberPad)
+            Button("Join") { if let h = choosing { net.join(h, code: code.trimmingCharacters(in: .whitespaces), players: local) }; choosing = nil }
+            Button("Cancel", role: .cancel) { choosing = nil }
+        }
+    }
+
+    private var playing: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("In \(net.joined ?? "the") game", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.ok).font(.subheadline.weight(.semibold))
+            if local.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(local) { p in Button(p.name) { acting = p.id }.buttonStyle(.bordered).tint(acting == p.id ? Theme.accent : Theme.ink2) } } }
+            }
+            if let p = local.first(where: { $0.id == acting }) ?? local.first, let s = net.screens[p.id] {
+                PlayerScreenView(screen: s, level: p.level) { i, o, t, d in net.answer(Answer(player: p.id, index: i, order: o, text: t, done: d)) }
+            } else { Text("Waiting for the game to start…").foregroundStyle(Theme.ink2) }
+        }
+    }
+}

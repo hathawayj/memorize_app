@@ -17,7 +17,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
-        configuration.delegateClass = SceneDelegate.self
+        // A TV on AirPlay or a cable gets its own screen: the game board.
+        configuration.delegateClass = session.role == .windowExternalDisplayNonInteractive ? TVSceneDelegate.self : SceneDelegate.self
         return configuration
     }
 

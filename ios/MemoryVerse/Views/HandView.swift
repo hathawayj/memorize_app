@@ -176,7 +176,6 @@ struct HandView: View {
                 }
                 Button("Start with Psalms 23:1") { Task { await startSuggested() } }.buttonStyle(PrimaryButtonStyle())
                 Button("Choose from the Library") { model.tab = .library }.buttonStyle(SecondaryButtonStyle())
-                Button("Load a year of sample history") { Task { await model.loadSampleHistory() } }.font(.footnote).foregroundStyle(Theme.ink2)
             }
         } else {
             WelcomePanel(title: "All caught up") {

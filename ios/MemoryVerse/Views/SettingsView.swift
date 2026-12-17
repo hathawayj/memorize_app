@@ -21,7 +21,7 @@ struct SettingsView: View {
                                     .foregroundStyle(Theme.onAccent).background(Theme.accent, in: Circle())
                                 VStack(alignment: .leading) {
                                     Text(p.name).foregroundStyle(.primary)
-                                    Text("\(p.cards.count) verses").font(.footnote).foregroundStyle(.secondary)
+                                    Text("\(p.cards.count) verses" + (p.isExample ? " · Example" : "")).font(.footnote).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if p.id == model.state.activeID { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
@@ -66,9 +66,18 @@ struct SettingsView: View {
                     HStack { Text(cloud.status.text).font(.footnote); Spacer(); Button("Sync now") { Task { await cloud.syncNow() } } }
                     if let last = cloud.lastSync { Text("Last synced \(last.formatted(date: .omitted, time: .shortened))").font(.footnote).foregroundStyle(.secondary) }
                 }
-                Section("Sample data") {
-                    Button("Load a year of sample history") { Task { await model.loadSampleHistory(); dismiss() } }
-                    Text("Replaces the current profile’s cards with simulated practice so you can see a full box.").font(.footnote).foregroundStyle(.secondary)
+                Section("Example box") {
+                    if model.hasExampleBox {
+                        if model.profile.isExample {
+                            Button("Go back to my verses") { if let me = model.state.profiles.first(where: { !$0.isExample }) { model.switchTo(me.id) }; dismiss() }
+                        } else {
+                            Button("Look at the example box") { if let ex = model.state.profiles.first(where: \.isExample) { model.switchTo(ex.id) }; dismiss() }
+                        }
+                        Button("Delete the example box", role: .destructive) { model.removeExampleBox() }
+                    } else {
+                        Button("Add an example box") { Task { await model.addExampleBox() } }
+                    }
+                    Text("A separate box with a year of simulated practice, so you can see how the Hand and Box fill up. It never touches your own verses, and it isn't synced, shared or used in the family game.").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("About") {
                     Text("MemoryVerse · Scripture memory for families").font(.footnote)
