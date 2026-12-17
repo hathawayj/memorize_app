@@ -7,6 +7,8 @@ struct FamilyView: View {
     @State private var showCreate = false
     @State private var selected: ReceivedShare?
     @State private var joining = false
+    @State private var showStats = false
+    @State private var nights = GameHistory.load().count
     @State private var mementos = MementoShelf.load()
 
     var body: some View {
@@ -23,11 +25,13 @@ struct FamilyView: View {
         .background(Theme.bg)
         .refreshable { await cloud.syncNow() }
         .sheet(isPresented: $showCreate) { CreateShareSheet() }
-        .onChange(of: model.gameHostOpen) { _, open in if !open { mementos = MementoShelf.load() } }
+        .onChange(of: model.gameHostOpen) { _, open in if !open { mementos = MementoShelf.load(); nights = GameHistory.load().count } }
         .sheet(isPresented: $joining) { GameJoinView() }
+        .sheet(isPresented: $showStats, onDismiss: { nights = GameHistory.load().count }) { GameStatsView() }
         .onAppear {
             mementos = MementoShelf.load()
             if ProcessInfo.processInfo.arguments.contains("-gameDemo") { model.gameHostOpen = true }
+            if ProcessInfo.processInfo.arguments.contains("-showStats") { showStats = true }
         }
         .sheet(item: $selected) { SharedDetailView(share: $0) }
     }
@@ -42,6 +46,9 @@ struct FamilyView: View {
             HStack(spacing: 10) {
                 Button { model.gameHostOpen = true } label: { Text(GameEngine.shared.hosting ? "Back to the game" : "Host a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 Button { joining = true } label: { Text("Join a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.bordered).tint(Theme.accent)
+            }
+            Button { showStats = true } label: {
+                Label(nights == 0 ? "Game history" : "Game history · \(nights) \(nights == 1 ? "night" : "nights")", systemImage: "chart.bar").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
             }
             if !mementos.isEmpty {
                 Text("Mementos").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.top, 4)

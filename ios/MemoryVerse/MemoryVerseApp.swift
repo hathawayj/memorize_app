@@ -23,6 +23,15 @@ struct MemoryVerseApp: App {
                     }
                     if ProcessInfo.processInfo.arguments.contains("-sampleData") && !model.hasExampleBox { await model.addExampleBox(select: true) }
                     if ProcessInfo.processInfo.arguments.contains("-gameSelfTest") { NSLog("GAMETEST %@", GameEngine.selfTest()) }
+                    if ProcessInfo.processInfo.arguments.contains("-seedHistory") && GameHistory.load().isEmpty {
+                        let names = [("Josh", "🦊"), ("Ava", "🐼"), ("Sam", "🦁"), ("Mia", "🐸")]
+                        for n in 0..<4 {
+                            let people = names.enumerated().map { i, p in GameSession.Person(key: "guest:\(p.0.lowercased())", name: p.0, emoji: p.1, points: 40 + ((i * 7 + n * 13) % 50), right: 8 + i + n, wrong: 4 - (i % 3)) }
+                            GameHistory.add(GameSession(date: Date().addingTimeInterval(Double(-n) * 86_400 * 3), verses: ["Psalms 23:1", "John 3:16"], people: people,
+                                                        games: [.init(game: "fakeVerse", points: [:]), .init(game: "duel", points: [:]), .init(game: n % 2 == 0 ? "lastWord" : "beatClock", points: [:])],
+                                                        awards: ["🦊 Josh: best faker, fooled 3"], verseTally: ["Psalms 23:1": [9, 1 + n], "John 3:16": [4, 5 + n]]))
+                        }
+                    }
                     if ProcessInfo.processInfo.arguments.contains("-shareSelfTest") { NSLog("SHARETEST %@", model.shareSelfTest()) }
                     // Test hook: -importFile /path/to/file.epub reads that file as if it was opened in the app.
                     if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-importFile"), let path = ProcessInfo.processInfo.arguments[safe: i + 1] {

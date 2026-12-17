@@ -78,6 +78,11 @@ final class GameEngine: ObservableObject {
     private var clockTarget: [UUID: String] = [:]
     private var clockChoices: [UUID: [String]] = [:]
     private var roundToken = UUID()
+    private var tally: [UUID: (right: Int, wrong: Int)] = [:]
+    private var verseTally: [String: [Int]] = [:]
+    private var gameLog: [GameSession.Played] = []
+    private var gameSnapshot: [UUID: Int] = [:]
+    private var playedRefs: [String] = []
     static let faces = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐧", "🦉", "🐢", "🦋", "🐬"]
 
     var verse: GameVerse { verses[min(verseIndex, max(0, verses.count - 1))] }
@@ -91,6 +96,7 @@ final class GameEngine: ObservableObject {
         scores = [:]; meter = 0; streak = [:]; credited = []; board = TVBoard(); screens = [:]
         sawPoints = false; sawMeter = false; awards = []; reactions = []
         fooled = [:]; duelWins = [:]; lwSurvived = [:]; clockCount = [:]; roundToken = UUID(); lwStep = UUID()
+        tally = [:]; verseTally = [:]; gameLog = []; gameSnapshot = [:]; playedRefs = []
         for p in players { screens[p.id] = PlayerScreen(mode: .wait, title: "Waiting", prompt: "The game will start soon.") }
     }
 
@@ -131,7 +137,7 @@ final class GameEngine: ObservableObject {
     private func advanceGame() {
         gameIndex += 1
         guard gameIndex < plan.count else { wrap(); return }
-        current = plan[gameIndex]; round = 0; hidden = []
+        current = plan[gameIndex]; round = 0; hidden = []; gameSnapshot = scores
         phase = current == .discuss ? .discuss : .play
         if current == .discuss { discussOrder = players.sorted { rank($0.level) < rank($1.level) } }
         if current == .duel { duelQueue = players.shuffled(); king = duelQueue.first; kingRun = 0 }
@@ -188,6 +194,11 @@ final class GameEngine: ObservableObject {
 
     private func finishGame() {
         roundOpen = false
+        if let g = current, g != .discuss, roundsFor(g) > 0 {
+            var diff: [String: Int] = [:]
+            for p in players { diff[p.id.uuidString] = (scores[p.id] ?? 0) - (gameSnapshot[p.id] ?? 0) }
+            gameLog.append(GameSession.Played(game: g.rawValue, points: diff))
+        }
         if let g = current, g != .discuss { sawPoints = sawPoints || mode(for: g).showsScores; sawMeter = sawMeter || mode(for: g).showsMeter }
         if let g = current, mode(for: g).showsScores, g != .discuss {
             phase = .between
@@ -198,6 +209,13 @@ final class GameEngine: ObservableObject {
 
     private func wrap() {
         phase = .wrap; roundOpen = false; current = nil; awards = makeAwards()
+        if !gameLog.isEmpty {
+            let people = players.map { p in
+                GameSession.Person(key: p.profileID?.uuidString ?? "guest:\(p.name.lowercased())", name: p.name, emoji: p.emoji, points: scores[p.id] ?? 0,
+                                   right: tally[p.id]?.right ?? 0, wrong: tally[p.id]?.wrong ?? 0)
+            }
+            GameHistory.add(GameSession(date: Date(), verses: playedRefs.isEmpty ? verses.map(\.ref) : playedRefs, people: people, games: gameLog, awards: awards, verseTally: verseTally))
+        }
         let m = Memento(ref: verse.ref, text: verse.text, date: Date(), names: players.map(\.name))
         memento = m; MementoShelf.add(m)
         board = TVBoard(kicker: "Well done", reference: verse.ref, words: words(verse.text).map { TVWord(text: $0, state: .done) }, headline: "A memento for the attic")
@@ -265,6 +283,7 @@ final class GameEngine: ObservableObject {
     }
 
     private func award(_ ok: Bool, _ p: Player) {
+        note(p.id, ok: ok)
         guard ok else { streak[p.id] = 0; GameSounds.play(.wrong); return }
         GameSounds.play(.right)
         let run = (streak[p.id] ?? 0) + 1
@@ -455,6 +474,17 @@ final class GameEngine: ObservableObject {
         reactions = reactions.filter { now.timeIntervalSince($0.at) < 6 }.suffix(14) + [Reaction(emoji: emoji, name: p.name)]
     }
 
+    /// Counts one right or wrong answer for the game history.
+    private func note(_ id: UUID, ok: Bool) {
+        var t = tally[id] ?? (0, 0)
+        if ok { t.right += 1 } else { t.wrong += 1 }
+        tally[id] = t
+        var v = verseTally[verse.ref] ?? [0, 0]
+        v[ok ? 0 : 1] += 1
+        verseTally[verse.ref] = v
+        if !playedRefs.contains(verse.ref) { playedRefs.append(verse.ref) }
+    }
+
     func face(_ id: UUID) -> String { players.first { $0.id == id }?.emoji ?? "" }
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }
     private func name(_ id: UUID) -> String { players.first { $0.id == id }.map(label) ?? "" }
@@ -571,6 +601,7 @@ final class GameEngine: ObservableObject {
         for (_, o) in votes { tally[o, default: 0] += 1 }
         var gain: [UUID: Int] = [:]
         for (voter, o) in votes {
+            if isFake { note(voter, ok: optionList.indices.contains(o) && optionList[o].real) }
             if optionList.indices.contains(o), optionList[o].real {
                 gain[voter, default: 0] += 10
                 if let pl = players.first(where: { $0.id == voter }) { credit(pl); meter += 1 }
@@ -795,6 +826,7 @@ final class GameEngine: ObservableObject {
     }
 
     private func lwMiss(_ id: UUID, timedOut: Bool) {
+        note(id, ok: false)
         streak[id] = 0; GameSounds.play(.wrong)
         let alive = lwAlive()
         let idx = alive.firstIndex(of: id) ?? 0
@@ -869,7 +901,9 @@ final class GameEngine: ObservableObject {
 
     private func submitClock(_ a: Answer) {
         guard let p = players.first(where: { $0.id == a.player }), let c = clockChoices[p.id], let i = a.index, c.indices.contains(i) else { return }
-        if norm(c[i]) == norm(clockTarget[p.id] ?? "") {
+        let hit = norm(c[i]) == norm(clockTarget[p.id] ?? "")
+        note(p.id, ok: hit)
+        if hit {
             clockCount[p.id, default: 0] += 1; scores[p.id, default: 0] += 2; if clockCount[p.id, default: 0] % 3 == 0 { meter += 1 }; credit(p); GameSounds.play(.right)
             updateClockRows()
             clockAsk(p, note: "Yes!", good: true)
