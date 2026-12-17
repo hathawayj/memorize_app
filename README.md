@@ -2,6 +2,8 @@
 
 This `main` branch is the redesign (modern card stack: bottom tab bar, tools under the card, swipe to turn, month/date chips for the box, dark mode). The original Codex build is on the `codex-original` branch.
 
+Also on `main`: a Done button and completion banner for the daily hand, a first-run welcome, "Needs work" recall ratings that bring a card back the next day, a Blanks difficulty stepper, search results that jump straight to the card, card Manage (move or remove), month stepper with a collapsible divider tray, a plainer sharing summary, turn-taking prompts in Practice together, and Settings for text size and light/dark.
+
 Run the local app with `python3 share_server.py`, then open `http://127.0.0.1:4173/`. Keep using the same origin to retain profiles, boxes and imported packs. Each profile imports its own packs. Cards include the scripture text and edition.
 
 ## Sharing

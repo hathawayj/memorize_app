@@ -8,7 +8,6 @@ export function setupSharing({mountBox,sharedHand,personalExamples,person,readFa
   const say=text=>{$('shareMessage').textContent=text}
   const guarded=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(e.name!=='AbortError')say(e.message)}}
   const build=level=>snapshot(person.name,getCards(),level)
-  const notes={week:'Cards practiced this week, Monday through Sunday. Includes verse text.',box:'Every filed verse and its text. Study history stays private.',progress:'Every filed verse, its start date, and its recorded study dates.'}
   let lastUpload='',busy=false
   async function api(method,token,data,origin=location.origin){
     const res=await fetch(origin+'/api/week',{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined})
@@ -86,8 +85,14 @@ export function setupSharing({mountBox,sharedHand,personalExamples,person,readFa
   function configure(){
     const level=$('shareLevel').value
     const count=build(level).cards.length
-    $('scopeNote').textContent=count+' '+(count===1?'card':'cards')+' · '+notes[level]
     const recipient=$('recipient').selectedOptions[0]
+    const who=recipient?.value?recipient.textContent.split(' · ')[0]:'Whoever opens the file'
+    const n=count+' '+(count===1?'verse':'verses')
+    const detail={
+      week:n+' you practiced this week, with the scripture text. No start dates or study history.',
+      box:n+' from your box, with the scripture text. No start dates or study history. They can file their own copy.',
+      progress:n+' from your box, plus the day you started each one and every day you studied it.'}[level]
+    $('scopeNote').textContent=who+' will see '+detail
     $('sendShare').textContent=recipient?.value?'Send to '+recipient.textContent.split(' · ')[0]:'Share card file'
     $('sendShare').disabled=!count
     $('alwaysShare').hidden=level!=='week'
@@ -250,7 +255,7 @@ export function setupSharing({mountBox,sharedHand,personalExamples,person,readFa
             const myIds=new Set(getCards().map(c=>c.id))
             const overlap=data.cards.filter(c=>myIds.has(c.id))
             detail.innerHTML=`<button id="returnToComparison">← Back to comparison</button><h2>Practice with ${esc(data.name)}</h2><p class="muted">Take turns reciting the verses in both boxes.</p><div class="workspace" id="sharedHand"></div>`
-            sharedHand($('sharedHand'),overlap,data.name,data.day)
+            sharedHand($('sharedHand'),overlap,data.name,data.day,true)
             $('returnToComparison').focus()
             return
           }

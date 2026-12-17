@@ -1,9 +1,20 @@
 import {setupSharing} from './sharing.js'
 import {calendarDay, phase} from './schedule.mjs'
 const $ = id => document.getElementById(id)
+const settings = (()=>{try{return JSON.parse(localStorage.getItem('mv.settings')||'{}')}catch{return {}}})()
+function applySettings(){
+  document.documentElement.style.fontSize=(settings.size||16)+'px'
+  if(settings.theme&&settings.theme!=='auto') document.documentElement.dataset.theme=settings.theme
+  else delete document.documentElement.dataset.theme
+}
+applySettings()
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const options = (values, selected) => values.map(([id,name]) => `<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(name)}</option>`).join('')
 const modes = ['Read','Blanks','Initials','Recall']
+let blankStep = 3
+const stepLabel = n => n===1?'every word':'every '+n+(n===2?'nd':'rd')+' word'
+// A card is in a hand when the schedule says so, or when it was marked "Needs work" yesterday.
+const isDue=(card,date)=>Boolean(phase(card.start,date)) || card.retry===date
 const demo = new URLSearchParams(location.search).get('demo') === 'six-months'
 const yearFamily=new URLSearchParams(location.search).get('demo')==='family-year'
 const samplePeople=[{id:'owner',name:'My profile'},{id:'avery',name:'Avery'},{id:'jordan',name:'Jordan'},{id:'sam',name:'Sam'}]
@@ -204,7 +215,7 @@ async function includeLongVerse() {
     if(!commit([card,...cards])) return false
   }
   if(!card.studies.includes(day)) {
-    const position=cards.filter(item=>phase(item.start,day)).indexOf(card)
+    const position=cards.filter(item=>isDue(item,day)).indexOf(card)
     if(position>=0) index=position
   }
   return true
@@ -217,7 +228,7 @@ function add(verse) {
   const [card]=chapterPlan([verse])
   if (!card || !commit([...cards,card])) return
   if(card.start===day){
-    index=cards.filter(c=>phase(c.start,day)).length-1
+    index=cards.filter(c=>isDue(c,day)).length-1
     activeView='hand';navigate('study')
   }else{
     library()
@@ -316,6 +327,7 @@ function searchBox(filed,selectCard){
     const term=boxQuery.trim().toLocaleLowerCase()
     const books=new Map()
     let chapters=0, verses=0, reviews=0
+    const flat=[]
     filed.forEach((card,index)=>{
       const suffix=' '+card.chapter+':'+card.number
       const name=card.bookName || card.ref.slice(0,-suffix.length)
@@ -331,13 +343,20 @@ function searchBox(filed,selectCard){
       }
       const chapter=book.chapters.get(card.chapter)
       const times=card.studies.length
+      flat.push({card,index})
       chapter.entries.push({card,index})
       chapter.reviews+=times
       book.verses++;book.reviews+=times
       verses++;reviews+=times
     })
     $('boxTotals').textContent=[countLabel(books.size,'book'),countLabel(chapters,'chapter'),countLabel(verses,'verse'),countLabel(reviews,'review')].join(' · ')
-    outline.open=!!term
+    const results=$('searchResults')
+    if(term){
+      results.hidden=false
+      results.innerHTML=flat.slice(0,30).map(({card,index})=>`<button data-match="${index}"><span><b>${esc(card.ref)}</b> · ${esc(card.edition)}<em>${esc(card.text)}</em></span><small>${countLabel(card.studies.length,'review')}</small></button>`).join('')
+        +(flat.length>30?`<p class="muted">Showing 30 of ${flat.length}. Type more to narrow it down.</p>`:'')
+        ||'<p class="muted">No filed verses match this search.</p>'
+    }else{results.hidden=true;results.innerHTML=''}
     $('boxGroups').innerHTML=Array.from(books).sort(([a],[b])=>a.localeCompare(b)).map(([name,book])=>{
       const chapterList=Array.from(book.chapters).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).map(([number,chapter])=>{
         const rows=chapter.entries.sort((a,b)=>Number(a.card.number)-Number(b.card.number)).map(({card,index})=>
@@ -348,14 +367,17 @@ function searchBox(filed,selectCard){
     }).join('') || '<p>No filed verses match this search.</p>'
   }
   input.oninput=filter
-  $('boxGroups').onclick=e=>{
+  const pick=e=>{
     const match=e.target.closest('[data-match]')
     if(!match) return
     selectCard(Number(match.dataset.match))
     outline.open=false
+    input.value='';filter()
     const face=$('boxFace')
-    face.tabIndex=-1;face.focus({preventScroll:true});face.scrollIntoView({block:'nearest'})
+    face.tabIndex=-1;face.focus({preventScroll:true});face.scrollIntoView({block:'center',behavior:'smooth'})
   }
+  $('boxGroups').onclick=pick
+  $('searchResults').onclick=pick
   filter()
 }
 function datedHand(host){
@@ -410,7 +432,7 @@ function cardBox() {
   $('allCards').onclick=()=>{handDate=null;cardBox()}
   $('byDate').onclick=()=>{handDate??=day;bundleOpen=false;cardBox()}
   if(handDate!==null){datedHand(host);return}
-  host.insertAdjacentHTML('beforeend',`<div class="box-search"><input id="searchCards" type="search" aria-label="Search filed verses" placeholder="Search by book, reference, or verse text"><details id="boxOutline"><summary>Collection summary</summary><div id="boxGroups"></div></details><p id="boxTotals" role="status"></p></div>`)
+  host.insertAdjacentHTML('beforeend',`<div class="box-search"><input id="searchCards" type="search" aria-label="Search filed verses" placeholder="Search by book, reference, or verse text"><div id="searchResults" class="search-results" role="region" aria-label="Search results" hidden></div><p id="boxTotals" role="status"></p><details id="boxOutline"><summary>Browse by book</summary><div id="boxGroups"></div></details></div>`)
   if(!cards.length){
     searchBox([],()=>{})
     host.insertAdjacentHTML('beforeend','<p class="empty">Choose a verse in the scripture library to start your box.</p>')
@@ -449,21 +471,23 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
     }).join('')
     return {divider,edges}
   })
-  host.insertAdjacentHTML('beforeend',`<div class="case" style="--heft:${Math.min(1,filed.length/300)}"><div class="file-index" style="--rows:${rowCount}"><div class="stack-depth" aria-hidden="true">${stack.map(group=>group.edges).join('')}</div><div class="month-tabs" role="group" aria-label="Browse by start month">${stack.map(group=>group.divider).join('')}</div></div><div class="date-index" ${dated?'':'hidden'}><strong id="dateMonth"></strong><div class="date-rail" id="dateRail" role="group" aria-label="Browse by start date"></div></div><article class="flash box-face" id="boxFace"></article><div class="stack-below" aria-hidden="true"></div><div class="case-front" aria-hidden="true"><span>${countLabel(filed.length,'card')}</span></div></div>${dated?paperKey():''}`)
+  host.insertAdjacentHTML('beforeend',`<div class="case${localStorage.getItem('mv.trayCompact')?' compact':''}" style="--heft:${Math.min(1,filed.length/300)}"><div class="file-index" style="--rows:${rowCount}"><div class="stack-depth" aria-hidden="true">${stack.map(group=>group.edges).join('')}</div><div class="month-tabs" role="group" aria-label="Browse by start month">${stack.map(group=>group.divider).join('')}</div></div><div class="date-index" ${dated?'':'hidden'}><div class="month-nav"><button id="prevMonth" aria-label="Previous month">‹</button><strong id="dateMonth"></strong><button id="nextMonth" aria-label="Next month">›</button><button id="trayToggle" class="tray-toggle" aria-pressed="${localStorage.getItem('mv.trayCompact')?'true':'false'}">${localStorage.getItem('mv.trayCompact')?'Show dividers':'Hide dividers'}</button></div><div class="date-rail" id="dateRail" role="group" aria-label="Browse by start date"></div></div><article class="flash box-face" id="boxFace"></article><div class="stack-below" aria-hidden="true"></div><div class="case-front" aria-hidden="true"><span>${countLabel(filed.length,'card')}</span></div></div>${dated?paperKey():''}`)
+  let currentGroup=0
   function selectCard(i,initialPage=0){
     const card=filed[i]
     if(!shared)boxIndex=cards.indexOf(card)
     let next=Math.max(day+1,card.start)
     while(dated && !phase(card.start,next)) next++
-    const due=dated && phase(card.start,day)
+    const due=dated && isDue(card,day)
     const status=shared?'Filed '+(dated?formatDay(card.start):''):due?(card.studies.includes(day)?'Studied today':'Due today'):(card.start>day?'Starts ':'Returns ')+formatDay(next)
     const lastScore=recallLabel(Object.values(card.ratings || {}).at(-1))
     const old=$('boxQuote')
     if(old) verseObserver.unobserve(old.closest("article"))
     $('boxFace').dataset.stock=paperStock(card)
-    $('boxFace').innerHTML=`<div class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small></div><p class="quote" id="boxQuote" dir="auto">${esc(card.text)}</p>${!shared && due?'<button id="openPractice">Practice this card ↑</button>':''}${dated?`<div class="foot"><span>${status}${shared?'':' · Start '+formatDay(card.start)}</span><span>${card.studies.length} study days${lastScore?' · Recall: '+lastScore:''}</span></div>${trackingStrip(card)}` : ''}`
+    $('boxFace').innerHTML=`<div class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small></div><p class="quote" id="boxQuote" dir="auto">${esc(card.text)}</p>${shared?'':`<div class="card-actions">${due?'<button id="openPractice">Practice this card ↑</button>':''}<button id="manageCard">Manage…</button></div>`}${dated?`<div class="foot"><span>${status}${shared?'':' · Start '+formatDay(card.start)}</span><span>${card.studies.length} study days${lastScore?' · Recall: '+lastScore:''}</span></div>${trackingStrip(card)}` : ''}`
+    if(!shared) $('manageCard').onclick=()=>manageCard(card)
     if(!shared && due) $('openPractice').onclick=()=>{
-      index=cards.filter(c=>phase(c.start,day)).indexOf(card)
+      index=cards.filter(c=>isDue(c,day)).indexOf(card)
       showView('hand');revealed=false;study();$('practicePane').scrollIntoView({block:'nearest'})
     }
     if(dated){
@@ -486,6 +510,9 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
       }
     }
     rail.querySelectorAll('button').forEach(tab=>tab.setAttribute('aria-pressed',String(Number(tab.dataset.day)===card.start)))
+    currentGroup=groups.findIndex(group=>group.key===monthKey)
+    $('prevMonth').disabled=currentGroup<=0
+    $('nextMonth').disabled=currentGroup>=groups.length-1
     centerDateTab()
     }
     onCard?.(card)
@@ -493,10 +520,59 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
     $('boxFace').classList.remove('pulled');void $('boxFace').offsetWidth;$('boxFace').classList.add('pulled')
   }
   host.querySelectorAll('.month-tab').forEach(tab=>tab.onclick=()=>selectCard(Number(tab.dataset.first)))
+  if(dated){
+    $('prevMonth').onclick=()=>{if(currentGroup>0) selectCard(groups[currentGroup-1].first)}
+    $('nextMonth').onclick=()=>{if(currentGroup<groups.length-1) selectCard(groups[currentGroup+1].first)}
+    $('trayToggle').onclick=()=>{
+      const compact=host.querySelector('.case').classList.toggle('compact')
+      if(compact) localStorage.setItem('mv.trayCompact','1'); else localStorage.removeItem('mv.trayCompact')
+      $('trayToggle').setAttribute('aria-pressed',String(compact))
+      $('trayToggle').textContent=compact?'Show dividers':'Hide dividers'
+    }
+  }
   selectCard(initial)
   return selectCard
 }
 
+let managing=null
+function manageCard(card){
+  managing=card
+  $('cardMenuRef').textContent=card.ref+' · '+card.edition+' · starts '+formatDay(card.start)+' · '+countLabel(card.studies.length,'study day')
+  $('moveDate').value=new Date(card.start*86400000).toISOString().slice(0,10)
+  $('removeCard').textContent='Remove from my box'
+  $('removeCard').dataset.armed=''
+  $('cardMenuMsg').textContent=''
+  $('cardMenu').showModal()
+}
+$('closeCardMenu').onclick=()=>$('cardMenu').close()
+$('moveForm').onsubmit=e=>{
+  e.preventDefault()
+  const target=$('moveDate').valueAsNumber/86400000
+  if(!Number.isInteger(target)) return
+  if(cards.some(c=>c.id!==managing.id && c.start===target)){
+    $('cardMenuMsg').textContent='Another verse already starts on that day. Pick a free day.'
+    return
+  }
+  // Reviews before the new start day no longer make sense, so they are dropped.
+  const updated={...managing,start:target,studies:managing.studies.filter(date=>date>=target)}
+  if(!commit(cards.map(c=>c.id===updated.id?updated:c))) return
+  $('cardMenu').close()
+  boxIndex=cards.findIndex(c=>c.id===updated.id);handDate=null
+  render()
+  $('message').textContent='Moved '+updated.ref+' to start on '+formatDay(target)+'.'
+}
+$('removeCard').onclick=()=>{
+  if(!$('removeCard').dataset.armed){
+    $('removeCard').dataset.armed='1'
+    $('removeCard').textContent='Tap again to remove '+managing.ref
+    return
+  }
+  if(!commit(cards.filter(c=>c.id!==managing.id))) return
+  $('cardMenu').close()
+  boxIndex=Math.max(0,boxIndex-1);index=0;handDate=null
+  render()
+  $('message').textContent='Removed '+managing.ref+' from your box.'
+}
 function navigate(next) {
   page=next; revealed=false; $('message').textContent=''; render()
 }
@@ -642,28 +718,20 @@ setInterval(()=>{
   if(visibleHeight<Math.min(innerHeight,rect.height)/2) return
   visibleMs+=elapsed
   if(visibleMs<10000) return
-  const updated={...current,studies:[...current.studies,day]}
   visibleMs=0
-  if(!commit(cards.map(c=>c.id===updated.id?updated:c))) return
-  current=updated
-  face.dataset.stock=paperStock(current)
-  face.querySelector('.foot span:last-child').textContent='Studied '+current.studies.length+(current.studies.length===1?' time':' times')
-  face.querySelector('.tracking').outerHTML=trackingStrip(current)
-  $('autoStatus').textContent=handProgress(cards.filter(card=>phase(card.start,day)))
-  $('autoStatus').nextElementSibling.textContent='Swipe or tap the card edges to turn. This card was reviewed today.'
-  cardBox()
+  recordReview()
 },250)
 function studyDesk(current,mode,revealed,preview,owner=''){
   let word=0
   const verse=mode===3&&!revealed?'Recite the verse from memory.':current.text.replace(/[\p{L}\p{M}\p{N}]+/gu,w=>{
     if(revealed) return w
-    if(mode===1 && ++word%3===0) return '＿＿'
+    if(mode===1 && ++word%blankStep===0) return '＿＿'
     return mode===2?w[0]:w
   })
-  return `<div class="study-desk"><div class="controls" role="group" aria-label="Memory tools">${modes.map((m,i)=>`<button data-mode="${i}" class="${i===mode?'active':''}" aria-pressed="${i===mode}" aria-label="${m}"><span>${m}</span></button>`).join('')}</div><article class="flash" data-stock="${paperStock(current)}"><h1 class="ref card-heading${owner?' signed-heading':''}"><span>${esc(current.ref)} <small>${esc(current.edition)}</small></span>${owner?`<span class="owner-name" dir="auto">${esc(owner)}</span>`:''}</h1><p class="quote" dir="auto">${esc(verse)}</p>${mode?`<button class="reveal" id="reveal">${revealed?'Hide again':'Reveal verse'}</button>`:''}<div class="foot"><span>${preview?(owner?'Shared verse':'Ready to begin'): 'Added '+new Date(current.start*86400000).toLocaleDateString(undefined,{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}</span><span>Studied ${current.studies?.length||0} ${current.studies?.length===1?'time':'times'}</span></div>${preview?'':trackingStrip(current)}</article></div>`
+  return `<div class="study-desk"><div class="controls" role="group" aria-label="Memory tools">${modes.map((m,i)=>`<button data-mode="${i}" class="${i===mode?'active':''}" aria-pressed="${i===mode}" aria-label="${m}"><span>${m}</span></button>`).join('')}</div><article class="flash" data-stock="${paperStock(current)}"><h1 class="ref card-heading${owner?' signed-heading':''}"><span>${esc(current.ref)} <small>${esc(current.edition)}</small></span>${owner?`<span class="owner-name" dir="auto">${esc(owner)}</span>`:''}</h1><p class="quote" dir="auto">${esc(verse)}</p>${mode?`<div class="reading-tools"><button class="reveal" id="reveal">${revealed?'Hide again':'Reveal verse'}</button>${mode===1?`<button class="reveal" data-blank-step>Blanks: ${stepLabel(blankStep)}</button>`:''}</div>`:''}${!preview&&!owner&&current.studies?.includes(day)?'<span class="counted">✓ Counted today</span>':''}<div class="foot"><span>${preview?(owner?'Shared verse':'Ready to begin'): 'Added '+new Date(current.start*86400000).toLocaleDateString(undefined,{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}</span><span>Studied ${current.studies?.length||0} ${current.studies?.length===1?'time':'times'}</span></div>${preview?'':trackingStrip(current)}</article></div>`
 }
 
-function sharedHand(host,deck,owner,viewDay){
+function sharedHand(host,deck,owner,viewDay,turns=false){
   let at=0, mode=0, revealed=false
   if(!deck.length){host.innerHTML='<p class="empty">No cards in this hand.</p>';return}
   function draw(initialPage=0){
@@ -671,11 +739,12 @@ function sharedHand(host,deck,owner,viewDay){
     if(previous) verseObserver.unobserve(previous)
     const source=deck[at]
     const card=source.studies?{...source,studies:source.studies.filter(date=>date<=viewDay)}:source
-    host.innerHTML=studyDesk(card,mode,revealed,!card.studies,owner)
+    host.innerHTML=(turns?`<p class="turn-note"><b>${at%2===0?'You read first':esc(owner)+' reads first'}.</b> Then swap for the next verse. ${at+1} of ${deck.length}.</p>`:'')+studyDesk(card,mode,revealed,!card.studies,owner)
     if(!card.studies)host.querySelector('.foot').remove()
     host.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>{mode=Number(btn.dataset.mode);revealed=false;draw()})
-    const reveal=host.querySelector('.reveal')
+    const reveal=host.querySelector('#reveal')
     if(reveal) reveal.onclick=()=>{revealed=!revealed;draw()}
+    host.querySelector('[data-blank-step]')?.addEventListener('click',()=>{blankStep=blankStep===1?3:blankStep-1;draw()})
     watchVerse(host.querySelector('.quote'),at,deck.length,initialPage,delta=>{at+=delta;revealed=false;draw(delta<0?Infinity:0)})
   }
   draw()
@@ -684,45 +753,112 @@ function handProgress(due){
   const reviewed=due.filter(card=>card.studies.includes(day)).length
   return reviewed===due.length?'Today’s hand complete · '+reviewed+' reviewed':reviewed+' of '+due.length+' reviewed today'
 }
+function nextHandDay(){
+  for(let d=day+1;d<=day+400;d++) if(cards.some(c=>isDue(c,d))) return d
+  return null
+}
+function handIsComplete(){
+  const due=cards.filter(c=>isDue(c,day))
+  return due.length>0 && due.every(c=>c.studies.includes(day))
+}
+function doneBanner(){
+  const next=nextHandDay()
+  return `<div class="done-banner" role="status"><strong>Today’s hand is complete.</strong><span>${next?'Next hand: '+formatDay(next)+'.':'Add more verses in the Library whenever you like.'}</span></div>`
+}
+// Counts today's review for the open card, from the 10-second timer or the Done button.
+function recordReview(){
+  if(!current || current.start==null || current.studies.includes(day)) return false
+  const updated={...current,studies:[...current.studies,day]}
+  if(!commit(cards.map(c=>c.id===updated.id?updated:c))) return false
+  current=updated
+  const face=document.querySelector('#practicePane .study-desk article')
+  if(face){
+    face.dataset.stock=paperStock(current)
+    face.querySelector('.foot span:last-child').textContent='Studied '+current.studies.length+(current.studies.length===1?' time':' times')
+    face.querySelector('.tracking').outerHTML=trackingStrip(current)
+    if(!face.querySelector('.counted')) face.querySelector('.foot').insertAdjacentHTML('beforebegin','<span class="counted">✓ Counted today</span>')
+    $('autoStatus').textContent=handProgress(cards.filter(card=>isDue(card,day)))
+    $('autoStatus').nextElementSibling.textContent='Swipe or tap the card edges to turn. This card was reviewed today.'
+    if($('doneCard')) $('doneCard').textContent='Next card →'
+    if(handIsComplete() && !document.querySelector('.done-banner')) $('autoStatus').insertAdjacentHTML('beforebegin',doneBanner())
+  }
+  cardBox()
+  return true
+}
 function study(initialPage=0) {
   const previous=document.querySelector('.study-desk .quote')
   if(previous) verseObserver.unobserve(previous.closest("article"))
-  const due=cards.filter(c=>phase(c.start,day))
+  const due=cards.filter(c=>isDue(c,day))
   index=Math.min(index,Math.max(0,due.length-1))
-  const preview=!due.length
-  current=due[index] || suggested
-  if(!current){
-    $('practicePane').innerHTML='<p>No cards due today.</p><button class="primary" id="choosePack">Open Library</button>'
-    $('choosePack').onclick=()=>navigate('library')
+  if(!due.length){
+    current=null
+    const next=nextHandDay()
+    $('practicePane').innerHTML=cards.length
+      ?`<section class="welcome"><h2>All caught up</h2><p>No cards are due today.${next?' Your next hand is on '+formatDay(next)+'.':''}</p><button class="primary" id="chooseLib">Add verses in the Library</button><button id="openBoxHome">Browse my box</button></section>`
+      :`<section class="welcome"><h2>Learn one verse a day</h2><ol class="steps"><li><b>1</b><span>Pick a verse, or a whole chapter, in the Library. One new verse is filed each day.</span></li><li><b>2</b><span>Practice it daily for a week, weekly for a month, then monthly for as long as you like.</span></li><li><b>3</b><span>Your hand holds only the cards due today. Reading one for 10 seconds counts it.</span></li></ol>${suggested?`<button class="primary" id="startSuggested">Start with ${esc(suggested.ref)}</button>`:''}<button id="chooseLib">Choose from the Library</button></section>`
+    if($('chooseLib')) $('chooseLib').onclick=()=>{navigate('library');window.scrollTo(0,0)}
+    if($('openBoxHome')) $('openBoxHome').onclick=()=>{showView('box')}
+    if($('startSuggested')) $('startSuggested').onclick=()=>add(suggested)
     return
   }
+  current=due[index]
   if(exposureId!==current.id){
     exposureId=current.id
     visibleMs=0
     resetClock()
   }
-  const studied=current.studies?.includes(day)
-  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,preview)}${preview?`<button class="primary" id="practice">${cards.some(c=>c.id===current.id)?'Choose today’s verse':'Start with this verse'}</button>`:''}${preview?'':`<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}</p>`}<p class="hand-counts">Swipe or tap the card edges to turn. ${preview?'':studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
+  const studied=current.studies.includes(day)
+  const last=index===due.length-1
+  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,false)}${mode===3&&revealed?rateRow(current):''}<div class="hand-actions"><button class="primary" id="doneCard">${studied?(last?'Finish':'Next card →'):'Done · count it'}</button></div>${handIsComplete()?doneBanner():''}<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}</p><p class="hand-counts">Swipe or tap the card edges to turn. ${studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
   document.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>{mode=Number(btn.dataset.mode);revealed=false;study()})
   if($('reveal')) $('reveal').onclick=()=>{revealed=!revealed;study()}
+  document.querySelector('[data-blank-step]')?.addEventListener('click',()=>{blankStep=blankStep===1?3:blankStep-1;study()})
+  wireRate($('practicePane'),current)
+  $('doneCard').onclick=()=>{
+    recordReview()
+    if(index<due.length-1){index++;revealed=false;study();window.scrollTo(0,0)}
+    else study()
+  }
   watchVerse(document.querySelector('.study-desk .quote'),index,Math.max(1,due.length),initialPage,delta=>{
     index+=delta;revealed=false;study(delta<0?Infinity:0)
   })
-  if(preview) $('practice').onclick=()=>cards.some(c=>c.id===current.id)?navigate('library'):add(current)
-
+}
+function rateRow(card){
+  const last=recallLabel(Object.values(card.ratings||{}).at(-1))
+  return `<div class="rate-row" role="group" aria-label="How did recall go?"><span>How did it go?</span><button data-rate="Got it" aria-pressed="${last==='Got it'&&card.ratings?.[day]!==undefined}">Got it</button><button data-rate="Needs work" aria-pressed="${last==='Needs work'&&card.ratings?.[day]!==undefined}">Needs work</button></div><p class="rate-note" role="status"></p>`
+}
+// "Needs work" brings the card back into tomorrow's hand; the regular schedule is untouched.
+function rateCard(card,value){
+  const updated={...card,ratings:{...card.ratings,[day]:value}}
+  if(value==='Needs work') updated.retry=day+1
+  else if(card.retry===day+1) delete updated.retry
+  if(!commit(cards.map(c=>c.id===updated.id?updated:c))) return card
+  if(current?.id===updated.id) current=updated
+  return updated
+}
+function wireRate(host,card,onRated){
+  host.querySelectorAll('[data-rate]').forEach(btn=>btn.onclick=()=>{
+    const updated=rateCard(card,btn.dataset.rate)
+    host.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
+    const note=host.querySelector('.rate-note')
+    if(note) note.textContent=btn.dataset.rate==='Needs work'?'Marked. This card will return in tomorrow’s hand.':'Nice. It stays on its regular schedule.'
+    onRated?.(updated)
+  })
 }
 function startQuiz(){
   const deck=cards.filter(card=>card.studies?.length)
   const pane=$('quizPane')
   if(!deck.length){
-    pane.innerHTML='<h2>Quiz</h2><p>Practice a verse in Hand to add it to your quiz.</p><button class="primary">Open hand</button>'
-    pane.querySelector('button').onclick=()=>showView('hand')
+    pane.innerHTML='<section class="welcome"><h2>Quiz yourself</h2><p>Practice a verse in Hand first. Verses you have reviewed appear here, with the ones that need work first.</p><button class="primary">Open hand</button></section>'
+    pane.querySelector('button').onclick=()=>{showView('hand')}
     return
   }
   for(let i=deck.length-1;i>0;i--){
     const j=Math.floor(Math.random()*(i+1))
     const swap=deck[i];deck[i]=deck[j];deck[j]=swap
   }
+  const needs=card=>recallLabel(Object.values(card.ratings||{}).at(-1))==='Needs work'?1:0
+  deck.sort((x,y)=>needs(y)-needs(x))
   let at=0
   function draw(stage='prompt',initialPage=0){
     const old=pane.querySelector('article')
@@ -730,10 +866,11 @@ function startQuiz(){
     const card=deck[at]
     const hint=card.text.trim().split(/\s+/)[0]
     const text=stage==='revealed'?card.text:stage==='hint'?hint+' …':'Recite this verse from memory.'
-    pane.innerHTML=`<article class="flash" data-stock="${paperStock(card)}"><h1 class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small></h1><p class="quote" dir="auto">${esc(text)}</p><div class="quiz-tools">${stage==='prompt'?'<button id="quizHint">First word</button>':''}${stage!=='revealed'?'<button class="primary" id="quizReveal">Reveal verse</button>':''}${at===deck.length-1?'<button id="quizRestart">Shuffle again</button>':''}</div></article>`
+    pane.innerHTML=`<article class="flash" data-stock="${paperStock(card)}"><h1 class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small></h1><p class="quote" dir="auto">${esc(text)}</p><div class="quiz-tools">${stage==='prompt'?'<button id="quizHint">First word</button>':''}${stage!=='revealed'?'<button class="primary" id="quizReveal">Reveal verse</button>':''}${at===deck.length-1?'<button id="quizRestart">Shuffle again</button>':''}</div></article>${stage==='revealed'?rateRow(card):''}`
     if($('quizHint')) $('quizHint').onclick=()=>draw('hint')
     if($('quizReveal')) $('quizReveal').onclick=()=>draw('revealed')
     if($('quizRestart')) $('quizRestart').onclick=startQuiz
+    wireRate(pane,card,updated=>{deck[at]=updated})
     watchVerse(pane.querySelector('.quote'),at,deck.length,initialPage,delta=>{
       at+=delta;draw()
     })
@@ -834,6 +971,16 @@ $('familyButton').onclick=()=>{
   $('familyDialog').showModal()
 }
 $('closeFamily').onclick=()=>$('familyDialog').close()
+$('textSize').value=String(settings.size||16)
+$('appearance').value=settings.theme||'auto'
+for(const [id,key] of [['textSize','size'],['appearance','theme']]){
+  $(id).onchange=e=>{
+    settings[key]=key==='size'?Number(e.target.value):e.target.value
+    try{localStorage.setItem('mv.settings',JSON.stringify(settings))}catch{}
+    applySettings()
+    if(key==='size') render()
+  }
+}
 $('people').onclick=e=>{
   const button=e.target.closest('[data-person]')
   if(!button)return
