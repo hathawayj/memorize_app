@@ -120,19 +120,54 @@ struct FamilyView: View {
             if model.profile.shares.isEmpty {
                 Text("You haven’t shared anything. You choose exactly what each person can see.").font(.footnote).foregroundStyle(Theme.ink2)
             }
-            ForEach(model.profile.shares) { owned in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ShareLevel(rawValue: owned.level)?.title ?? owned.level).font(.subheadline.weight(.semibold))
-                        Text(owned.label.isEmpty ? "Anyone with the invitation" : "For \(owned.label)" + (owned.live ? " · kept up to date" : ""))
-                            .font(.footnote).foregroundStyle(Theme.ink2)
-                    }
-                    Spacer()
-                    Button("Stop", role: .destructive) { Task { await cloud.stopSharing(owned) } }.font(.footnote.weight(.semibold))
+            ForEach(model.profile.shares) { owned in OwnedShareRow(owned: owned) }
+        }
+    }
+}
+
+struct OwnedShareRow: View {
+    let owned: OwnedShare
+    @ObservedObject private var cloud = CloudSync.shared
+    @State private var loaded = false
+    @State private var found: (share: CKShare, people: [CloudSync.Person])?
+    @State private var manage: ShareBox?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ShareLevel(rawValue: owned.level)?.title ?? owned.level).font(.subheadline.weight(.semibold))
+                    Text(owned.label.isEmpty ? "Anyone with the invitation" : "For \(owned.label)" + (owned.live ? " · kept up to date" : ""))
+                        .font(.footnote).foregroundStyle(Theme.ink2)
                 }
-                .padding(12).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                Spacer()
+                Button("Stop", role: .destructive) { Task { await cloud.stopSharing(owned) } }.font(.footnote.weight(.semibold))
             }
+            if !loaded {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Checking who has it…").font(.footnote).foregroundStyle(Theme.ink2) }
+            } else if let found {
+                if found.people.isEmpty {
+                    Text("Nobody has been invited yet.").font(.footnote).foregroundStyle(Theme.ink2)
+                }
+                ForEach(found.people) { p in
+                    HStack {
+                        Image(systemName: p.status == "Joined" ? "checkmark.circle.fill" : "clock").foregroundStyle(p.status == "Joined" ? Theme.accent : Theme.ink2)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(p.name).font(.subheadline)
+                            Text("\(p.status) · \(p.access)").font(.caption).foregroundStyle(Theme.ink2)
+                        }
+                    }
+                }
+                Button("Add or remove people") { manage = ShareBox(share: found.share) }.font(.footnote.weight(.semibold))
+            } else {
+                Text("Couldn’t read the list from iCloud right now.").font(.footnote).foregroundStyle(Theme.ink2)
+            }
+        }
+        .padding(12).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+        .task { found = await cloud.people(of: owned); loaded = true }
+        .sheet(item: $manage, onDismiss: { Task { found = await cloud.people(of: owned) } }) { box in
+            CloudSharingView(share: box.share, container: cloud.container_) { manage = nil }.ignoresSafeArea()
         }
     }
 }

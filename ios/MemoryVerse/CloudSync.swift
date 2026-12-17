@@ -170,6 +170,29 @@ final class CloudSync: ObservableObject {
         return share
     }
 
+    struct Person: Identifiable { let id: String; let name: String; let status: String; let access: String }
+
+    /// The live CloudKit share for one of my shares, with the people invited to it.
+    func people(of owned: OwnedShare) async -> (share: CKShare, people: [Person])? {
+        let rootID = CKRecord.ID(recordName: owned.id, zoneID: zoneID)
+        guard let root = try? await privateDB.record(for: rootID), let ref = root.share,
+              let share = try? await privateDB.record(for: ref.recordID) as? CKShare else { return nil }
+        let people = share.participants.filter { $0.role != .owner }.map { p -> Person in
+            var name = ""
+            if let c = p.userIdentity.nameComponents { name = PersonNameComponentsFormatter.localizedString(from: c, style: .default) }
+            if name.isEmpty { name = p.userIdentity.lookupInfo?.emailAddress ?? p.userIdentity.lookupInfo?.phoneNumber ?? "Someone" }
+            let status: String = switch p.acceptanceStatus {
+            case .accepted: "Joined"
+            case .pending: "Invited, not opened yet"
+            case .removed: "Removed"
+            default: "Declined"
+            }
+            return Person(id: p.userIdentity.userRecordID?.recordName ?? UUID().uuidString, name: name, status: status,
+                          access: p.permission == .readWrite ? "can edit" : "can view")
+        }
+        return (share, people)
+    }
+
     func stopSharing(_ owned: OwnedShare) async {
         do {
             let id = CKRecord.ID(recordName: owned.id, zoneID: zoneID)
