@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AudioToolbox
 
 /// The host's rules for a game night. One source of truth; phones and the TV only draw what it publishes.
 @MainActor
@@ -23,6 +24,8 @@ final class GameEngine: ObservableObject {
     @Published private(set) var roundOpen = false
     @Published private(set) var memento: Memento?
     @Published var code = String(Int.random(in: 1000...9999))
+    @Published private(set) var reactions: [Reaction] = []
+    @Published private(set) var awards: [String] = []
 
     /// Called when a right answer should count as that person's review of the verse.
     var onCredit: ((Player, String) -> Void)?
@@ -42,6 +45,39 @@ final class GameEngine: ObservableObject {
     private var discussOrder: [Player] = []
     private var sawPoints = false, sawMeter = false
 
+    // Party games
+    enum Stage { case write, vote }
+    private var stage: Stage = .write
+    private var isFake = true
+    private var realPhrase = ""
+    private var entries: [UUID: String] = [:]
+    private var optionList: [(text: String, owners: [UUID], real: Bool)] = []
+    private var voteMap: [UUID: [Int]] = [:]
+    private var votes: [UUID: Int] = [:]
+    private var fooled: [UUID: Int] = [:]
+    private var duelQueue: [Player] = []
+    private var king: Player?
+    private var kingRun = 0
+    private var duelPair: [Player] = []
+    private var duelTimes: [UUID: Double] = [:]
+    private var duelWinner: UUID?
+    private var duelWins: [UUID: Int] = [:]
+    private var team: [UUID: Int] = [:]
+    private var teamCorrect: [Int: Int] = [:]
+    private var targetFor: [UUID: String] = [:]
+    private var lwOrder: [UUID] = []
+    private var lwOut: Set<UUID> = []
+    private var lwTurn = 0
+    private var lwWord = 0
+    private var lwLap = 1
+    private var lwStep = UUID()
+    private var lwSurvived: [UUID: Int] = [:]
+    private var clockCount: [UUID: Int] = [:]
+    private var clockTarget: [UUID: String] = [:]
+    private var clockChoices: [UUID: [String]] = [:]
+    private var roundToken = UUID()
+    static let faces = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐧", "🦉", "🐢", "🦋", "🐬"]
+
     var verse: GameVerse { verses[min(verseIndex, max(0, verses.count - 1))] }
     var mode: ScoreMode { modes[current ?? .blankOut] ?? .team }
     func mode(for game: GameKind) -> ScoreMode { modes[game] ?? (game == .discuss ? .off : .team) }
@@ -51,13 +87,19 @@ final class GameEngine: ObservableObject {
     func reset() {
         phase = .lobby; current = nil; round = 0; roundOpen = false; memento = nil
         scores = [:]; meter = 0; streak = [:]; credited = []; board = TVBoard(); screens = [:]
-        sawPoints = false; sawMeter = false
+        sawPoints = false; sawMeter = false; awards = []; reactions = []
+        fooled = [:]; duelWins = [:]; lwSurvived = [:]; clockCount = [:]; roundToken = UUID(); lwStep = UUID()
         for p in players { screens[p.id] = PlayerScreen(mode: .wait, title: "Waiting", prompt: "The game will start soon.") }
     }
 
     func start() {
         guard !players.isEmpty, !verses.isEmpty, !plan.isEmpty else { return }
         reset()
+        var used = Set(players.map(\.emoji).filter { !$0.isEmpty })
+        for i in players.indices where players[i].emoji.isEmpty {
+            let face = Self.faces.first { !used.contains($0) } ?? Self.faces.randomElement()!
+            players[i].emoji = face; used.insert(face)
+        }
         verseIndex = 0; gameIndex = -1
         let scored = plan.filter { $0 != .discuss }
         let rounds = scored.reduce(0) { $0 + roundsFor($1) }
@@ -90,6 +132,11 @@ final class GameEngine: ObservableObject {
         current = plan[gameIndex]; round = 0; hidden = []
         phase = current == .discuss ? .discuss : .play
         if current == .discuss { discussOrder = players.sorted { rank($0.level) < rank($1.level) } }
+        if current == .duel { duelQueue = players.shuffled(); king = duelQueue.first; kingRun = 0 }
+        if current == .coverMe {
+            let order = players.shuffled(), teams = players.count >= 4 ? 2 : 1
+            team = [:]; for (i, p) in order.enumerated() { team[p.id] = i % teams }
+        }
         nextRound()
     }
 
@@ -103,6 +150,12 @@ final class GameEngine: ObservableObject {
         case .chain: chunkParts(words(verse.text), count: max(2, min(6, words(verse.text).count / 4))).count
         case .sayIt: max(1, players.count)
         case .discuss: 2
+        case .fakeVerse: players.count >= g.minPlayers ? 3 : 0
+        case .remix: players.count >= g.minPlayers ? 2 : 0
+        case .duel: players.count >= g.minPlayers ? min(4, players.count - 1) : 0
+        case .coverMe: players.count >= g.minPlayers ? 3 : 0
+        case .lastWord: players.count >= g.minPlayers ? 1 : 0
+        case .beatClock: 1
         }
     }
 
@@ -111,7 +164,7 @@ final class GameEngine: ObservableObject {
         round += 1
         if round > roundsFor(g) { finishGame(); return }
         roundOpen = g != .discuss
-        answers = [:]; roundStart = Date()
+        answers = [:]; roundStart = Date(); roundToken = UUID(); board.options = []; board.rows = []; board.deadline = nil
         responders = players.map(\.id)
         board.answered = []; board.speaker = nil; board.reveal = false
         board.kicker = "\(g.title) · \(round) of \(roundsFor(g))"
@@ -123,6 +176,11 @@ final class GameEngine: ObservableObject {
         case .chain: setupChain()
         case .sayIt: setupSay()
         case .discuss: setupDiscuss()
+        case .fakeVerse, .remix: setupWrite(g)
+        case .duel: setupDuel()
+        case .coverMe: setupCover()
+        case .lastWord: setupLastWord()
+        case .beatClock: setupClock()
         }
     }
 
@@ -137,7 +195,7 @@ final class GameEngine: ObservableObject {
     }
 
     private func wrap() {
-        phase = .wrap; roundOpen = false; current = nil
+        phase = .wrap; roundOpen = false; current = nil; awards = makeAwards()
         let m = Memento(ref: verse.ref, text: verse.text, date: Date(), names: players.map(\.name))
         memento = m; MementoShelf.add(m)
         board = TVBoard(kicker: "Well done", reference: verse.ref, words: words(verse.text).map { TVWord(text: $0, state: .done) }, headline: "A memento for the attic")
@@ -152,6 +210,14 @@ final class GameEngine: ObservableObject {
     // MARK: Answers
 
     func submit(_ a: Answer) {
+        if roundOpen, let g = current {
+            switch g {
+            case .fakeVerse, .remix: submitWrite(a, game: g); return
+            case .lastWord: submitLast(a); return
+            case .beatClock: submitClock(a); return
+            default: break
+            }
+        }
         guard roundOpen, responders.contains(a.player), answers[a.player] == nil, let p = players.first(where: { $0.id == a.player }), let g = current else { return }
         answers[p.id] = a
         let ok = evaluate(a, for: p, game: g)
@@ -161,6 +227,11 @@ final class GameEngine: ObservableObject {
         if !ok, g != .sayIt { s.feedback = "It was: \(answerText(for: g))" }
         if g == .sayIt || g == .chain { s.prompt = ok ? "Thank you!" : "Good try. We'll practice it again." }
         screens[p.id] = s
+        if g == .coverMe, ok, let t = team[p.id] { teamCorrect[t, default: 0] += 1; updateCoverRows() }
+        if g == .duel {
+            duelTimes[p.id] = Date().timeIntervalSince(roundStart)
+            if ok, duelWinner == nil { duelWinner = p.id; scores[p.id, default: 0] += 5 + 3 * kingRun; reveal(); return }
+        }
         if answers.count >= responders.count { reveal() }
     }
 
@@ -179,11 +250,21 @@ final class GameEngine: ObservableObject {
         case .chain: return a.done == true
         case .sayIt: return a.index == 0
         case .discuss: return false
+        case .duel:
+            guard let o = a.order, let t = tilesFor[p.id], o.count == t.count, o.allSatisfy({ t.indices.contains($0) }) else { return false }
+            return o.map { t[$0] }.joined(separator: " ") == (perPlayerParts[p.id] ?? []).joined(separator: " ")
+        case .coverMe:
+            let want = targetFor[p.id] ?? ""
+            if let i = a.index, let c = choicesFor[p.id], c.indices.contains(i) { return norm(c[i]) == norm(want) }
+            if let t = a.text { return norm(t) == norm(want) }
+            return false
+        case .fakeVerse, .remix, .lastWord, .beatClock: return false
         }
     }
 
     private func award(_ ok: Bool, _ p: Player) {
-        guard ok else { streak[p.id] = 0; return }
+        guard ok else { streak[p.id] = 0; GameSounds.play(.wrong); return }
+        GameSounds.play(.right)
         let run = (streak[p.id] ?? 0) + 1
         streak[p.id] = run
         let quick = Double(p.level.speedCap) * max(0, 1 - Date().timeIntervalSince(roundStart) / 20)
@@ -202,13 +283,14 @@ final class GameEngine: ObservableObject {
         switch g {
         case .blankOut: target
         case .whereIsIt: correctRef
-        case .scramble: verse.text
+        case .scramble, .duel: verse.text
         default: ""
         }
     }
 
     func reveal() {
         guard roundOpen else { return }
+        if (current == .fakeVerse || current == .remix) && stage == .write { beginVote(); return }
         roundOpen = false
         board.reveal = true
         if let g = current {
@@ -222,11 +304,17 @@ final class GameEngine: ObservableObject {
                 let parts = chunkParts(words(verse.text), count: max(2, min(6, words(verse.text).count / 4)))
                 board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: partIndex(of: $0.offset, parts: parts) <= round - 1 ? .done : .shown) }
             case .discuss: break
+            case .fakeVerse, .remix: revealVotes()
+            case .duel: revealDuel()
+            case .coverMe: revealCover()
+            case .lastWord: revealLast()
+            case .beatClock: revealClock()
             }
         }
-        for p in players where answers[p.id] == nil && responders.contains(p.id) {
+        GameSounds.play(.reveal)
+        if !(current?.isParty ?? false) { for p in players where answers[p.id] == nil && responders.contains(p.id) {
             screens[p.id] = PlayerScreen(mode: .wait, title: "Time", prompt: "The answer is on the TV.", feedback: current.map { "It was: \(answerText(for: $0))" })
-        }
+        } }
         if current == .chain {
             if round >= roundsFor(.chain) { for p in players { creditAll(p) } }
             Task { try? await Task.sleep(nanoseconds: 900_000_000); if self.phase == .play, self.current == .chain, !self.roundOpen { self.next() } }
@@ -356,6 +444,460 @@ final class GameEngine: ObservableObject {
         }
     }
 
+
+    // MARK: Reactions and sounds
+
+    func react(_ player: UUID, _ emoji: String) {
+        guard let p = players.first(where: { $0.id == player }) else { return }
+        let now = Date()
+        reactions = reactions.filter { now.timeIntervalSince($0.at) < 6 }.suffix(14) + [Reaction(emoji: emoji, name: p.name)]
+    }
+
+    func face(_ id: UUID) -> String { players.first { $0.id == id }?.emoji ?? "" }
+    func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }
+    private func name(_ id: UUID) -> String { players.first { $0.id == id }.map(label) ?? "" }
+
+    /// What the host's Next button says right now.
+    var nextLabel: String {
+        switch phase {
+        case .read: return "Begin"
+        case .play:
+            guard roundOpen else { return "Next" }
+            switch current {
+            case .fakeVerse, .remix: return stage == .write ? "Show the choices" : "Reveal"
+            case .lastWord, .beatClock: return "End round"
+            default: return "Reveal"
+            }
+        default: return "Next"
+        }
+    }
+
+    private func setBoardVerse(hide: Set<Int>, glow: Set<Int> = []) {
+        board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: glow.contains($0.offset) ? .glow : (hide.contains($0.offset) ? .hidden : .shown)) }
+    }
+
+    private func trimPunct(_ s: String) -> String { s.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"“”‘’()[]— ")) }
+
+    // MARK: Fake Verse and Say It Your Way
+
+    private static let styles = ["a text message to a friend", "a movie trailer voice-over", "a weather forecast", "advice from a grandparent",
+                                 "a sports commentator", "a news headline", "a bedtime story opener", "a motivational coach", "a cooking show host"]
+
+    private func setupWrite(_ g: GameKind) {
+        isFake = g == .fakeVerse
+        stage = .write; entries = [:]; optionList = []; votes = [:]; voteMap = [:]
+        let v = verses[(round - 1) % verses.count]
+        verseIndex = (round - 1) % verses.count
+        let w = words(v.text)
+        responders = players.map(\.id)
+        board.reference = v.ref
+        if isFake {
+            // Hide a short phrase: two words if the verse is long enough, otherwise one.
+            let span = w.count >= 7 ? 2 : 1
+            let starts = (0...(max(0, w.count - span))).filter { i in (i..<min(w.count, i + span)).contains { core(w[$0]).count >= 3 } && i > 0 }
+            let start = starts.randomElement() ?? 0
+            let range = start..<min(w.count, start + span)
+            realPhrase = trimPunct(w[range].joined(separator: " "))
+            setBoardVerse(hide: [], glow: Set(range))
+            board.headline = "Write a fake that could be real"
+            board.detail = "Everyone is writing. Fool your friends."
+            let blanked = w.enumerated().filter { !range.contains($0.offset) || $0.offset == range.lowerBound }.map { range.contains($0.offset) ? "[ ____ ]" : $0.element }.joined(separator: " ")
+            for p in players {
+                screens[p.id] = PlayerScreen(mode: .type, title: "Fake Verse", prompt: "Write a believable fake for the blank. Make it sound like scripture.", passage: blanked,
+                                             speak: "", placeholder: "Your fake phrase", action: "Lock it in")
+            }
+        } else {
+            let style = Self.styles[(round - 1 + abs(verse.id.hashValue)) % Self.styles.count]
+            realPhrase = ""
+            setBoardVerse(hide: [])
+            board.headline = "Say it as \(style)"
+            board.detail = "Keep the meaning, change the voice."
+            for p in players {
+                screens[p.id] = PlayerScreen(mode: .type, title: "Say It Your Way", prompt: "Write the verse as \(style). Keep the meaning, keep it kind.", passage: v.text,
+                                             speak: "", placeholder: "Your version", action: "Send it")
+            }
+        }
+    }
+
+    private func submitWrite(_ a: Answer, game g: GameKind) {
+        guard responders.contains(a.player), let p = players.first(where: { $0.id == a.player }) else { return }
+        if stage == .write {
+            guard var t = a.text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty, entries[p.id] == nil else { return }
+            t = String(t.prefix(g == .fakeVerse ? 60 : 140))
+            if g == .fakeVerse, norm(t) == norm(realPhrase) {
+                screens[p.id]?.prompt = "That's too close to the real one. Write a different fake."
+                return
+            }
+            entries[p.id] = t
+            board.answered.insert(p.id)
+            screens[p.id] = PlayerScreen(mode: .wait, title: "Locked in", prompt: "Waiting for the others. Send a reaction while you wait.")
+            if entries.count >= players.count { beginVote() }
+        } else {
+            guard votes[p.id] == nil, let i = a.index, let map = voteMap[p.id], map.indices.contains(i) else { return }
+            votes[p.id] = map[i]
+            board.answered.insert(p.id)
+            screens[p.id] = PlayerScreen(mode: .wait, title: "Vote in", prompt: "Waiting for the others.")
+            if votes.count >= players.count { reveal() }
+        }
+    }
+
+    private func beginVote() {
+        // A fake that matches another fake is one choice with two authors.
+        var list: [(text: String, owners: [UUID], real: Bool)] = []
+        if isFake { list.append((realPhrase, [], true)) }
+        for (id, text) in entries.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+            if let i = list.firstIndex(where: { !$0.real && norm($0.text) == norm(text) }) { list[i].owners.append(id) }
+            else { list.append((text, [id], false)) }
+        }
+        guard list.count >= 2 else { stage = .vote; optionList = list; reveal(); return }
+        optionList = list.shuffled()
+        stage = .vote; votes = [:]; voteMap = [:]; answers = [:]; board.answered = []
+        board.options = optionList.map { TVOption(text: $0.text) }
+        board.headline = isFake ? "Which one is real?" : "Which one is the best?"
+        board.detail = "Vote on your phone"
+        GameSounds.play(.reveal)
+        for p in players {
+            let ids = optionList.indices.filter { !optionList[$0].owners.contains(p.id) }
+            voteMap[p.id] = ids
+            screens[p.id] = PlayerScreen(mode: .choose, title: isFake ? "Which is real?" : "Vote for the best", prompt: isFake ? "Pick the real words from the verse." : "You can't vote for your own.",
+                                         choices: ids.map { optionList[$0].text })
+        }
+    }
+
+    private func revealVotes() {
+        var tally: [Int: Int] = [:]
+        for (_, o) in votes { tally[o, default: 0] += 1 }
+        var gain: [UUID: Int] = [:]
+        for (voter, o) in votes {
+            if optionList.indices.contains(o), optionList[o].real {
+                gain[voter, default: 0] += 10
+                if let pl = players.first(where: { $0.id == voter }) { credit(pl); meter += 1 }
+            } else if optionList.indices.contains(o), isFake {
+                for owner in optionList[o].owners { gain[owner, default: 0] += 5; fooled[owner, default: 0] += 1 }
+            }
+            if !isFake, optionList.indices.contains(o) { for owner in optionList[o].owners { gain[owner, default: 0] += 5 } }
+        }
+        if !isFake { for id in votes.keys { gain[id, default: 0] += 2 } }
+        for (id, g) in gain { scores[id, default: 0] += g }
+        board.options = optionList.enumerated().map { i, o in
+            TVOption(text: o.text, state: isFake ? (o.real ? .real : .fake) : .normal, votes: tally[i] ?? 0,
+                     author: o.real ? "The real verse" : o.owners.map { name($0) }.joined(separator: " & "))
+        }
+        board.headline = isFake ? "Here's the real one" : "The votes are in"
+        let best = board.options.max { $0.votes < $1.votes }
+        board.detail = isFake ? "" : (best.map { $0.votes > 0 ? "\($0.author) wins this round" : "" } ?? "")
+        board.reveal = true
+        for p in players {
+            let got = gain[p.id] ?? 0
+            var s = PlayerScreen(mode: .wait, title: got > 0 ? "+\(got)" : "No points this time", prompt: "Look at the TV.", good: got > 0, score: scores[p.id])
+            if isFake, let o = votes[p.id], optionList.indices.contains(o) { s.feedback = optionList[o].real ? "You found the real one." : "That one was a fake." }
+            screens[p.id] = s
+        }
+    }
+
+    // MARK: Verse Duel
+
+    private func setupDuel() {
+        verseIndex = (round - 1) % verses.count
+        guard !duelQueue.isEmpty else { return }
+        let challenger = duelQueue[round % duelQueue.count == 0 ? 1 : round % duelQueue.count]
+        let champ = king ?? duelQueue[0]
+        duelPair = [champ, challenger.id == champ.id ? duelQueue[(round + 1) % duelQueue.count] : challenger]
+        responders = duelPair.map(\.id); duelWinner = nil; duelTimes = [:]
+        let w = words(verse.text)
+        let n = min(6, max(2, min(5, w.count / 3)) + round - 1)
+        let count = duelPair.map { $0.level == .reader ? n : $0.level == .learning ? min(n, 3) : 2 }.min() ?? n
+        let parts = chunkParts(w, count: count).map { $0.joined(separator: " ") }
+        tilesFor = [:]; perPlayerParts = [:]
+        board.words = w.map { TVWord(text: $0, state: .hidden) }
+        board.headline = "\(name(duelPair[0].id)) vs \(name(duelPair[1].id))"
+        board.detail = kingRun > 0 ? "\(duelPair[0].name) is on a \(kingRun)-win streak" : "First to rebuild the verse wins"
+        board.rows = duelPair.map { TVRow(label: label($0), detail: "racing…", state: .active) }
+        for p in players {
+            if responders.contains(p.id) {
+                var shuffled = parts.shuffled()
+                if shuffled == parts, parts.count > 1 { shuffled.reverse() }
+                tilesFor[p.id] = shuffled; perPlayerParts[p.id] = parts
+                screens[p.id] = PlayerScreen(mode: .order, title: "Duel!", prompt: "Tap the pieces in order. Fast!", tiles: shuffled, speak: "")
+            } else {
+                screens[p.id] = PlayerScreen(mode: .info, title: "Duel", prompt: "\(duelPair[0].name) vs \(duelPair[1].name). Cheer with reactions!")
+            }
+        }
+    }
+
+    private func revealDuel() {
+        board.words = words(verse.text).map { TVWord(text: $0, state: .done) }
+        board.rows = duelPair.map { p in
+            let t = duelTimes[p.id].map { String(format: "%.1f s", $0) } ?? "no answer"
+            return TVRow(label: label(p), detail: p.id == duelWinner ? "wins in \(t)" : (duelWinner == nil ? t : "too slow"), state: p.id == duelWinner ? .good : .bad)
+        }
+        if let w = duelWinner, let champ = duelPair.first {
+            duelWins[w, default: 0] += 1
+            kingRun = (w == champ.id) ? kingRun + 1 : 1
+            king = players.first { $0.id == w }
+            board.headline = "\(name(w)) wins"
+            board.detail = kingRun > 1 ? "\(kingRun) wins in a row" : "Stays on to face the next challenger"
+        } else { board.headline = "Nobody got it"; board.detail = "The champion stays on" }
+        for p in players {
+            if responders.contains(p.id) {
+                let won = p.id == duelWinner
+                screens[p.id] = PlayerScreen(mode: .wait, title: won ? "You win!" : "Next time", prompt: "Look at the TV.", good: won, score: scores[p.id])
+            } else { screens[p.id] = PlayerScreen(mode: .info, title: "Duel", prompt: board.headline) }
+        }
+    }
+
+    // MARK: Cover Me
+
+    private func setupCover() {
+        verseIndex = (round - 1) % verses.count
+        let w = words(verse.text)
+        let pool = eligible(w).shuffled()
+        let teams = Set(team.values).sorted()
+        teamCorrect = [:]; targetFor = [:]; choicesFor = [:]
+        let blankIdx = Array(pool.prefix(max(1, min(pool.count, 4))))
+        guard !blankIdx.isEmpty else { finishGame(); return }
+        setBoardVerse(hide: Set(blankIdx), glow: [])
+        board.words = w.enumerated().map { TVWord(text: $0.element, state: blankIdx.contains($0.offset) ? .glow : .shown) }
+        board.headline = "Cover for each other"
+        board.detail = "Your phone shows a word your teammate is missing. Tell them!"
+        for t in teams {
+            let members = players.filter { team[$0.id] == t }
+            for (i, p) in members.enumerated() {
+                let mine = blankIdx[i % blankIdx.count]
+                let next = members[(i + 1) % members.count]
+                let theirs = blankIdx[((i + 1) % members.count) % blankIdx.count]
+                targetFor[p.id] = core(w[mine])
+                let blanked = w.enumerated().map { $0.offset == mine ? "[ ____ ]" : $0.element }.joined(separator: " ")
+                var s = PlayerScreen(mode: .type, title: "Cover Me", prompt: "\(next.name) can't see “\(core(w[theirs]))”. Tell them, without just saying where it goes. Then fill in your own blank.", passage: blanked, speak: "")
+                if p.level != .reader {
+                    var opts = Array(Set(w.map(core).filter { $0.count >= 3 && $0 != targetFor[p.id] })).shuffled().prefix(p.level.choiceCount - 1).map { $0 }
+                    for extra in ["love", "faith", "light", "grace", "truth", "peace"] where opts.count < p.level.choiceCount - 1 && extra != targetFor[p.id] { opts.append(extra) }
+                    let all = (opts + [targetFor[p.id] ?? ""]).shuffled()
+                    choicesFor[p.id] = all; s.mode = .choose; s.choices = all
+                }
+                screens[p.id] = s
+            }
+        }
+        updateCoverRows()
+    }
+
+    private func teamName(_ t: Int) -> String { Set(team.values).count > 1 ? (t == 0 ? "Gold team" : "Blue team") : "The family" }
+
+    private func updateCoverRows() {
+        board.rows = Set(team.values).sorted().map { t in
+            let size = players.filter { team[$0.id] == t }.count
+            let got = teamCorrect[t] ?? 0
+            return TVRow(label: teamName(t), detail: "\(got) of \(size)", fraction: size == 0 ? 0 : Double(got) / Double(size), state: .active)
+        }
+    }
+
+    private func revealCover() {
+        let teams = Set(team.values).sorted()
+        updateCoverRows()
+        let best = teams.map { teamCorrect[$0] ?? 0 }.max() ?? 0
+        for t in teams {
+            let got = teamCorrect[t] ?? 0, size = players.filter { team[$0.id] == t }.count
+            if got == size { for p in players where team[p.id] == t { scores[p.id, default: 0] += 5 } }
+            else if teams.count > 1, got == best, got > 0 { for p in players where team[p.id] == t { scores[p.id, default: 0] += 3 } }
+        }
+        board.rows = teams.map { t in
+            let got = teamCorrect[t] ?? 0, size = players.filter { team[$0.id] == t }.count
+            return TVRow(label: teamName(t), detail: "\(got) of \(size)" + (got == size ? " · perfect" : ""), fraction: size == 0 ? 0 : Double(got) / Double(size), state: got == best && got > 0 ? .good : .normal)
+        }
+        let w = words(verse.text)
+        board.words = w.enumerated().map { TVWord(text: $0.element, state: .done) }
+        board.headline = teams.count > 1 ? (teams.filter { (teamCorrect[$0] ?? 0) == best }.count > 1 ? "A tie" : "\(teamName(teams.first { (teamCorrect[$0] ?? 0) == best } ?? 0)) wins") : "Well covered"
+        for p in players {
+            let ok = answers[p.id] != nil && (screens[p.id]?.good ?? false)
+            screens[p.id] = PlayerScreen(mode: .wait, title: ok ? "Nice" : "Time", prompt: "The answers are on the TV.", feedback: "Your word was “\(targetFor[p.id] ?? "")”.", good: ok, score: scores[p.id])
+        }
+    }
+
+    // MARK: Last Word Standing
+
+    private func lwWordsOK() -> [String] { words(verse.text) }
+
+    private func setupLastWord() {
+        lwOrder = players.shuffled().map(\.id); lwOut = []; lwTurn = 0; lwWord = 0; lwLap = 1
+        lwSurvived = [:]
+        board.headline = ""; board.detail = ""
+        lwAsk()
+    }
+
+    private func lwAlive() -> [UUID] { lwOrder.filter { !lwOut.contains($0) } }
+
+    private func lwSeconds(_ l: ReadingLevel) -> Double { l == .reader ? 15 : l == .learning ? 20 : 25 }
+
+    private func lwAsk() {
+        let alive = lwAlive()
+        let w = words(verse.text)
+        guard alive.count > 1 || (players.count == 1 && !alive.isEmpty), lwWord < w.count else { reveal(); return }
+        lwTurn = lwTurn % alive.count
+        let pid = alive[lwTurn]
+        guard let p = players.first(where: { $0.id == pid }) else { reveal(); return }
+        responders = [pid]; answers = [:]; roundStart = Date()
+        lwStep = UUID()
+        let step = lwStep
+        let secs = lwSeconds(p.level)
+        board.deadline = Date().addingTimeInterval(secs)
+        board.speaker = pid; board.answered = []
+        board.words = w.enumerated().map { TVWord(text: $0.element, state: $0.offset < lwWord ? .done : ($0.offset == lwWord ? .glow : .hidden)) }
+        board.headline = "\(name(pid)), what's the next word?"
+        board.detail = "Lap \(lwLap) of 3 · \(alive.count) still in"
+        board.rows = lwOrder.compactMap { id in players.first { $0.id == id } }.map { q in
+            TVRow(label: label(q), detail: lwOut.contains(q.id) ? "out" : (q.id == pid ? "up now" : ""), state: lwOut.contains(q.id) ? .out : (q.id == pid ? .active : .normal))
+        }
+        let target = core(w[lwWord])
+        let prev = lwWord > 0 ? w[max(0, lwWord - 3)..<lwWord].joined(separator: " ") : "(start of the verse)"
+        for q in players {
+            if q.id == pid {
+                var s = PlayerScreen(mode: .type, title: "Your turn", prompt: "What comes next? You have \(Int(secs)) seconds.", passage: "… \(prev) ____", speak: "", placeholder: "Next word", action: "Go")
+                if q.level != .reader {
+                    var opts = Array(Set(w.map(core).filter { $0 != target && !$0.isEmpty })).shuffled().prefix(q.level.choiceCount - 1).map { $0 }
+                    for extra in ["love", "faith", "light", "grace", "truth", "peace"] where opts.count < q.level.choiceCount - 1 && extra != target { opts.append(extra) }
+                    let all = (opts + [target]).shuffled(); choicesFor[q.id] = all; s.mode = .choose; s.choices = all
+                }
+                screens[q.id] = s
+            } else if lwOut.contains(q.id) {
+                screens[q.id] = PlayerScreen(mode: .info, title: "You're out", prompt: "Cheer on the others with reactions.", score: scores[q.id])
+            } else {
+                screens[q.id] = PlayerScreen(mode: .info, title: "Watch", prompt: "\(p.name) is up. Get ready, you're next.")
+            }
+        }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(secs * 1_000_000_000))
+            guard let self, self.lwStep == step, self.roundOpen, self.current == .lastWord else { return }
+            self.lwMiss(pid, timedOut: true)
+        }
+    }
+
+    private func submitLast(_ a: Answer) {
+        guard responders.contains(a.player), answers[a.player] == nil, let p = players.first(where: { $0.id == a.player }) else { return }
+        answers[p.id] = a
+        let w = words(verse.text)
+        let target = core(w[min(lwWord, w.count - 1)])
+        var ok = false
+        if let i = a.index, let c = choicesFor[p.id], c.indices.contains(i) { ok = norm(c[i]) == norm(target) }
+        else if let t = a.text { ok = norm(t) == norm(target) }
+        if ok {
+            award(true, p); scores[p.id, default: 0] -= 10 - 2   // a word is worth 2, not a full answer
+            lwWord += 1
+            lwTurn += 1
+            if lwWord >= w.count {
+                for id in lwAlive() { scores[id, default: 0] += 5; lwSurvived[id, default: 0] += 1 }
+                if lwLap >= 3 || lwAlive().count <= 1 { reveal(); return }
+                lwLap += 1; lwWord = 0
+            }
+            lwAsk()
+        } else { lwMiss(p.id, timedOut: false) }
+    }
+
+    private func lwMiss(_ id: UUID, timedOut: Bool) {
+        streak[id] = 0; GameSounds.play(.wrong)
+        let alive = lwAlive()
+        let idx = alive.firstIndex(of: id) ?? 0
+        lwOut.insert(id)
+        let out = players.first { $0.id == id }
+        screens[id] = PlayerScreen(mode: .info, title: timedOut ? "Time's up" : "Not quite", prompt: "You're out. Cheer on the others.", feedback: "The word was “\(core(words(verse.text)[min(lwWord, words(verse.text).count - 1)]))”.", good: false, score: scores[id])
+        board.detail = "\(out?.name ?? "A player") is out"
+        let remaining = lwAlive()
+        if remaining.count <= 1 { if let w = remaining.first { scores[w, default: 0] += 15 }; reveal(); return }
+        lwTurn = idx % remaining.count
+        lwAsk()
+    }
+
+    private func revealLast() {
+        lwStep = UUID()
+        let w = words(verse.text)
+        board.words = w.map { TVWord(text: $0, state: .done) }
+        board.deadline = nil
+        let alive = lwAlive()
+        board.rows = lwOrder.compactMap { id in players.first { $0.id == id } }.map { q in
+            TVRow(label: label(q), detail: lwOut.contains(q.id) ? "out" : "still standing", state: lwOut.contains(q.id) ? .out : .good)
+        }
+        board.headline = alive.count == 1 ? "\(name(alive[0])) is the last word standing" : "\(alive.count) players made it"
+        board.detail = ""
+        for p in players {
+            let live = alive.contains(p.id)
+            screens[p.id] = PlayerScreen(mode: .wait, title: live ? "You made it!" : "Good game", prompt: "Look at the TV.", good: live, score: scores[p.id])
+        }
+    }
+
+    // MARK: Beat the Clock
+
+    private static let clockSeconds = 60.0
+
+    private func setupClock() {
+        clockCount = [:]; clockTarget = [:]; clockChoices = [:]
+        let token = roundToken
+        board.deadline = Date().addingTimeInterval(Self.clockSeconds)
+        board.headline = "Fill in as many as you can"; board.detail = ""
+        let w = words(verse.text)
+        board.words = w.map { TVWord(text: $0) }
+        responders = players.map(\.id)
+        for p in players { clockAsk(p) }
+        updateClockRows()
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.clockSeconds * 1_000_000_000))
+            guard let self, self.roundToken == token, self.roundOpen, self.current == .beatClock else { return }
+            self.reveal()
+        }
+    }
+
+    private func clockAsk(_ p: Player, note: String? = nil, good: Bool? = nil) {
+        let v = verses.randomElement() ?? verse
+        let w = words(v.text)
+        guard let t = eligible(w).randomElement() else { return }
+        let target = core(w[t])
+        clockTarget[p.id] = target
+        var opts = Array(Set(w.map(core).filter { $0.count >= 3 && $0 != target })).shuffled().prefix(max(1, p.level.choiceCount - 1)).map { $0 }
+        for extra in ["love", "faith", "light", "grace", "truth", "peace", "heart", "word"] where opts.count < p.level.choiceCount - 1 && extra != target && !opts.contains(extra) { opts.append(extra) }
+        let all = (opts + [target]).shuffled()
+        clockChoices[p.id] = all
+        let blanked = w.enumerated().map { $0.offset == t ? "[ ____ ]" : $0.element }.joined(separator: " ")
+        screens[p.id] = PlayerScreen(mode: .choose, title: "\(clockCount[p.id] ?? 0) so far", prompt: v.ref, passage: blanked, choices: all, feedback: note, good: good, score: nil)
+    }
+
+    private func updateClockRows() {
+        let best = max(5, clockCount.values.max() ?? 0)
+        board.rows = players.sorted { (clockCount[$0.id] ?? 0) > (clockCount[$1.id] ?? 0) }.map { p in
+            TVRow(label: label(p), detail: "\(clockCount[p.id] ?? 0)", fraction: Double(clockCount[p.id] ?? 0) / Double(best), state: .active)
+        }
+    }
+
+    private func submitClock(_ a: Answer) {
+        guard let p = players.first(where: { $0.id == a.player }), let c = clockChoices[p.id], let i = a.index, c.indices.contains(i) else { return }
+        if norm(c[i]) == norm(clockTarget[p.id] ?? "") {
+            clockCount[p.id, default: 0] += 1; scores[p.id, default: 0] += 2; if clockCount[p.id, default: 0] % 3 == 0 { meter += 1 }; credit(p); GameSounds.play(.right)
+            updateClockRows()
+            clockAsk(p, note: "Yes!", good: true)
+        } else {
+            GameSounds.play(.wrong)
+            clockAsk(p, note: "Missed: it was “\(clockTarget[p.id] ?? "")”", good: false)
+        }
+    }
+
+    private func revealClock() {
+        board.deadline = nil
+        updateClockRows()
+        let ranked = players.sorted { (clockCount[$0.id] ?? 0) > (clockCount[$1.id] ?? 0) }
+        if let top = ranked.first, (clockCount[top.id] ?? 0) > 0 { scores[top.id, default: 0] += 10; board.headline = "\(name(top.id)) wins with \(clockCount[top.id] ?? 0)" }
+        else { board.headline = "Time!" }
+        board.rows = ranked.enumerated().map { i, p in TVRow(label: label(p), detail: "\(clockCount[p.id] ?? 0)", fraction: nil, state: i == 0 ? .good : .normal) }
+        for p in players { screens[p.id] = PlayerScreen(mode: .wait, title: "Time!", prompt: "You got \(clockCount[p.id] ?? 0). Look at the TV.", score: scores[p.id]) }
+    }
+
+    /// Short awards for the end of the night, drawn from what actually happened.
+    private func makeAwards() -> [String] {
+        var out: [String] = []
+        if let (id, n) = fooled.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): best faker, fooled \(n)") }
+        if let (id, n) = duelWins.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): duel champion, \(n) \(n == 1 ? "win" : "wins")") }
+        if let (id, n) = lwSurvived.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): last word standing") }
+        if let (id, n) = clockCount.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): fastest fingers, \(n) in a minute") }
+        if let id = scores.max(by: { $0.value < $1.value })?.key, (scores[id] ?? 0) > 0, sawPoints { out.append("\(name(id)): top score, \(scores[id] ?? 0)") }
+        return out
+    }
+
     // MARK: Text helpers
 
     func words(_ s: String) -> [String] { s.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init) }
@@ -379,6 +921,13 @@ final class GameEngine: ObservableObject {
     /// The right answer for a player in the current round. Used only by the self-test.
     func debugCorrect(for p: Player) -> Answer? {
         guard roundOpen, responders.contains(p.id), let g = current else { return nil }
+        if g == .fakeVerse || g == .remix {
+            if stage == .write { return entries[p.id] == nil ? Answer(player: p.id, text: g == .fakeVerse ? "a surely fake phrase \(p.name)" : "my funny version \(p.name)") : nil }
+            guard votes[p.id] == nil, let map = voteMap[p.id] else { return nil }
+            let want = isFake ? map.firstIndex { optionList[$0].real } : map.indices.first
+            return want.map { Answer(player: p.id, index: $0) }
+        }
+        if answers[p.id] != nil && g != .beatClock { return nil }
         switch g {
         case .blankOut:
             if let c = choicesFor[p.id], let i = c.firstIndex(where: { norm($0) == norm(target) }) { return Answer(player: p.id, index: i) }
@@ -393,13 +942,29 @@ final class GameEngine: ObservableObject {
             return nil
         case .chain: return Answer(player: p.id, done: true)
         case .sayIt: return Answer(player: p.id, index: 0)
-        case .discuss: return nil
+        case .discuss, .fakeVerse, .remix: return nil
+        case .duel:
+            guard let t = tilesFor[p.id], let parts = perPlayerParts[p.id] else { return nil }
+            var used = Set<Int>(); var order: [Int] = []
+            for part in parts { if let i = t.indices.first(where: { t[$0] == part && !used.contains($0) }) { used.insert(i); order.append(i) } }
+            return Answer(player: p.id, order: order)
+        case .coverMe:
+            if let c = choicesFor[p.id], let i = c.firstIndex(where: { norm($0) == norm(targetFor[p.id] ?? "") }) { return Answer(player: p.id, index: i) }
+            return Answer(player: p.id, text: targetFor[p.id] ?? "")
+        case .lastWord:
+            let w = words(verse.text), target = core(w[min(lwWord, w.count - 1)])
+            if let c = choicesFor[p.id], p.level != .reader, let i = c.firstIndex(where: { norm($0) == norm(target) }) { return Answer(player: p.id, index: i) }
+            return Answer(player: p.id, text: target)
+        case .beatClock:
+            if let c = clockChoices[p.id], let i = c.firstIndex(where: { norm($0) == norm(clockTarget[p.id] ?? "") }) { return Answer(player: p.id, index: i) }
+            return nil
         }
     }
 
     static func selfTest() -> String {
         let e = GameEngine()
-        e.players = [Player(name: "A", level: .reader), Player(name: "B", level: .learning), Player(name: "C", level: .listener)]
+        let levels: [ReadingLevel] = [.reader, .reader, .learning, .reader, .listener, .learning]
+        e.players = zip(["A", "B", "C", "D", "E", "F"], levels).map { Player(name: $0, level: $1) }
         e.verses = [GameVerse(id: "v1", ref: "Psalms 23:1", text: "The LORD is my shepherd; I shall not want."),
                     GameVerse(id: "v2", ref: "Proverbs 3:5", text: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.")]
         e.plan = GameKind.allCases
@@ -407,14 +972,28 @@ final class GameEngine: ObservableObject {
         var credits = 0
         e.onCredit = { _, _ in credits += 1 }
         e.start()
-        var steps = 0, wrong = 0, seen = Set<String>()
-        while e.phase != .wrap && steps < 400 {
+        var steps = 0, wrong = 0, seen = Set<String>(), submissions = 0
+        let classic: Set<GameKind> = [.blankOut, .scramble, .whereIsIt, .chain, .sayIt]
+        while e.phase != .wrap && steps < 600 {
             steps += 1
             if let g = e.current { seen.insert(g.title) }
-            for p in e.players { if let a = e.debugCorrect(for: p) { let before = e.scores[p.id] ?? 0; e.submit(a); if (e.scores[p.id] ?? 0) <= before { wrong += 1 } } }
+            var guardRail = 0
+            var moved = true
+            while moved && guardRail < 400 {
+                moved = false; guardRail += 1
+                for p in e.players {
+                    if let a = e.debugCorrect(for: p) {
+                        let before = e.scores[p.id] ?? 0
+                        let g = e.current
+                        e.submit(a); submissions += 1; moved = true
+                        if let g, classic.contains(g), (e.scores[p.id] ?? 0) <= before { wrong += 1 }
+                        if g == .beatClock, guardRail > 30 { moved = false }
+                    }
+                }
+            }
             e.next()
         }
         let total = e.scores.values.reduce(0, +)
-        return "phase=\(e.phase.rawValue) steps=\(steps) games=\(seen.sorted().joined(separator: ",")) wrongOrNoScore=\(wrong) totalScore=\(total) meter=\(e.meter)/\(e.meterGoal) credits=\(credits) memento=\(e.memento?.ref ?? "none")"
+        return "phase=\(e.phase.rawValue) steps=\(steps) submissions=\(submissions) games=\(seen.count)/\(GameKind.allCases.count) wrongOrNoScore=\(wrong) totalScore=\(total) meter=\(e.meter)/\(e.meterGoal) credits=\(credits) memento=\(e.memento?.ref ?? "none") awards=\(e.awards.count)"
     }
 }

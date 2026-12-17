@@ -211,3 +211,7 @@ design above leaves the door open to it.
 - How does a profile who is not in the room (a grandparent by phone) join? Not for the first version.
 - Say It uses speech recognition. Is on-device recognition acceptable for the children? It would be opt-in per
   profile.
+
+## Party games (second build)
+
+Six more games for 3 to 8 players, played on phones with the board on the TV: **Fake Verse** (write a believable fake, vote for the real one), **Verse Duel** (two race, winner stays on), **Cover Me** (teams; your phone shows a word your teammate is missing), **Say It Your Way** (rewrite the verse in a silly-but-kind voice, vote), **Last Word Standing** (elimination, timed) and **Beat the Clock** (60 seconds). Also: emoji faces, reaction buttons that float up the TV, haptics and sounds, awards at the end, and Quick picks in setup. Not built: Whose Word (needs paraphrases), Chapter Heist (needs rules).

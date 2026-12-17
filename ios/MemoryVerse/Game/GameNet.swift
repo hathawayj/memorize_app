@@ -8,6 +8,7 @@ enum GameMsg: Codable {
     case answer(Answer)
     case screens([UUID: PlayerScreen])
     case credit(UUID, String)
+    case react(UUID, String)
     case bye
 }
 
@@ -32,6 +33,7 @@ final class GameNet: NSObject, ObservableObject {
     var onJoin: (([Player]) -> Void)?
     var onLeave: ((String) -> Void)?
     var onCredit: ((UUID, String) -> Void)?
+    var onReact: ((UUID, String) -> Void)?
 
     private var me = MCPeerID(displayName: "Phone")
     private var session: MCSession?
@@ -100,6 +102,11 @@ final class GameNet: NSObject, ObservableObject {
         send(.answer(a), to: [h])
     }
 
+    func react(_ player: UUID, _ emoji: String) {
+        guard let s = session, let h = hostPeer, s.connectedPeers.contains(h) else { return }
+        send(.react(player, emoji), to: [h])
+    }
+
     // MARK: Wire
 
     private func send(_ m: GameMsg, to peers: [MCPeerID]) {
@@ -117,6 +124,7 @@ final class GameNet: NSObject, ObservableObject {
         case .answer(let a): if role == .host { onAnswer?(a) }
         case .screens(let s): if role == .client { screens.merge(s) { $1 } }
         case .credit(let player, let card): if role == .client { onCredit?(player, card) }
+        case .react(let player, let emoji): if role == .host { onReact?(player, emoji) }
         case .bye:
             if role == .host { phones[peer.displayName] = nil; onLeave?(peer.displayName) }
         }

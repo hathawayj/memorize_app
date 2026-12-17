@@ -40,6 +40,7 @@ struct GameTVView: View {
                 case .wrap: wrap(s)
                 default: board(s)
                 }
+                reactionLayer(s)
             }
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
@@ -53,7 +54,7 @@ struct GameTVView: View {
             Text("Family game night").font(.system(size: 36 * s, weight: .semibold)).tracking(4 * s).textCase(.uppercase).foregroundStyle(dim)
             if !engine.players.isEmpty {
                 FlowLayout(spacing: 24 * s, lineSpacing: 16 * s) {
-                    ForEach(engine.players) { p in Text(p.name).font(f(54, s)).foregroundStyle(gold) }
+                    ForEach(engine.players) { p in Text(engine.label(p)).font(f(54, s)).foregroundStyle(gold) }
                 }.frame(maxWidth: 1400 * s)
             }
             Text("To join, open MemoryVerse › Family › Join a game, and enter  \(engine.code)")
@@ -70,12 +71,86 @@ struct GameTVView: View {
                 FlowLayout(spacing: 16 * s, lineSpacing: 14 * s) { ForEach(Array(b.words.enumerated()), id: \.offset) { _, w in word(w, s) } }
             }
             if !b.headline.isEmpty { Text(b.headline).font(f(54, s)).foregroundStyle(gold).fixedSize(horizontal: false, vertical: true) }
+            if !b.options.isEmpty { options(b.options, s) }
+            if !b.rows.isEmpty { rows(b.rows, s) }
             if !b.detail.isEmpty { Text(b.detail).font(.system(size: 34 * s)).foregroundStyle(b.reveal ? gold : dim) }
             Spacer(minLength: 0)
-            footer(s)
+            if b.rows.isEmpty { footer(s) }
         }
+        .overlay(alignment: .topTrailing) { if let d = b.deadline { countdown(d, s).padding(.top, 50 * s).padding(.trailing, 90 * s) } }
         .padding(.horizontal, 96 * s).padding(.vertical, 64 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func countdown(_ end: Date, _ s: CGFloat) -> some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+            let left = max(0, end.timeIntervalSince(ctx.date))
+            Text("\(Int(left.rounded(.up)))").font(f(120, s)).monospacedDigit().foregroundStyle(left <= 5 ? Color(hex: 0xE5806B) : gold)
+        }
+    }
+
+    private func options(_ list: [TVOption], _ s: CGFloat) -> some View {
+        let letters = Array("ABCDEFGHIJ")
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 24 * s), GridItem(.flexible(), spacing: 24 * s)], spacing: 24 * s) {
+            ForEach(Array(list.enumerated()), id: \.offset) { i, o in
+                VStack(alignment: .leading, spacing: 8 * s) {
+                    HStack(alignment: .top, spacing: 16 * s) {
+                        Text(String(letters[i % letters.count])).font(.system(size: 30 * s, weight: .bold)).foregroundStyle(dim).frame(width: 36 * s)
+                        Text(o.text).font(f(44, s)).foregroundStyle(text).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !o.author.isEmpty {
+                        HStack {
+                            Text(o.author).font(.system(size: 28 * s, weight: .semibold)).foregroundStyle(o.state == .real ? Color(hex: 0x8BD1A0) : gold)
+                            Spacer()
+                            if o.votes > 0 { Text(String(repeating: "●", count: min(o.votes, 8))).font(.system(size: 26 * s)).foregroundStyle(gold) }
+                        }
+                    }
+                }
+                .padding(24 * s).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18 * s))
+                .overlay(RoundedRectangle(cornerRadius: 18 * s).stroke(o.state == .real ? Color(hex: 0x8BD1A0) : (o.author.isEmpty ? Color.white.opacity(0.1) : gold.opacity(0.5)), lineWidth: o.state == .real ? 5 * s : 2 * s))
+            }
+        }
+    }
+
+    private func rows(_ list: [TVRow], _ s: CGFloat) -> some View {
+        VStack(spacing: 14 * s) {
+            ForEach(Array(list.enumerated()), id: \.offset) { _, r in
+                HStack(spacing: 24 * s) {
+                    Text(r.label).font(f(46, s)).foregroundStyle(r.state == .out ? dim.opacity(0.5) : (r.state == .good ? Color(hex: 0x8BD1A0) : text))
+                        .strikethrough(r.state == .out).frame(width: 520 * s, alignment: .leading)
+                    if let fr = r.fraction {
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(dim.opacity(0.25)).frame(height: 22 * s)
+                            Capsule().fill(r.state == .good ? Color(hex: 0x8BD1A0) : gold).frame(width: max(8 * s, 640 * s * fr), height: 22 * s)
+                        }.frame(width: 640 * s, alignment: .leading)
+                    }
+                    Text(r.detail).font(.system(size: 36 * s, weight: .semibold)).foregroundStyle(r.state == .active ? gold : dim)
+                    Spacer(minLength: 0)
+                }
+            }
+        }.frame(maxWidth: 1500 * s, alignment: .leading)
+    }
+
+    /// Emoji sent from phones float up the right side for a few seconds.
+    private func reactionLayer(_ s: CGFloat) -> some View {
+        TimelineView(.animation) { ctx in
+            ZStack {
+                ForEach(engine.reactions) { r in
+                    let age = ctx.date.timeIntervalSince(r.at)
+                    if age >= 0 && age < 4 {
+                        let lane = CGFloat(abs(r.id.hashValue) % 7)
+                        VStack(spacing: 2 * s) {
+                            Text(r.emoji).font(.system(size: 90 * s))
+                            Text(r.name).font(.system(size: 22 * s, weight: .semibold)).foregroundStyle(text.opacity(0.8))
+                        }
+                        .position(x: 1920 * s - (150 + lane * 110) * s, y: (1000 - age * 230) * s)
+                        .opacity(age > 3 ? 4 - age : 1)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder private func word(_ w: TVWord, _ s: CGFloat) -> some View {
@@ -93,7 +168,7 @@ struct GameTVView: View {
         return VStack(alignment: .leading, spacing: 18 * s) {
             if engine.phase == .between {
                 ForEach(engine.players.sorted { (engine.scores[$0.id] ?? 0) > (engine.scores[$1.id] ?? 0) }) { p in
-                    HStack { Text(p.name).font(f(46, s)).foregroundStyle(text); Spacer(); Text("\(engine.scores[p.id] ?? 0)").font(f(46, s)).foregroundStyle(gold) }
+                    HStack { Text(engine.label(p)).font(f(46, s)).foregroundStyle(text); Spacer(); Text("\(engine.scores[p.id] ?? 0)").font(f(46, s)).foregroundStyle(gold) }
                         .frame(maxWidth: 900 * s)
                 }
             }
@@ -101,7 +176,7 @@ struct GameTVView: View {
                 ForEach(engine.players) { p in
                     HStack(spacing: 10 * s) {
                         Circle().fill(engine.board.answered.contains(p.id) ? gold : dim.opacity(0.35)).frame(width: 22 * s, height: 22 * s)
-                        Text(p.name).font(.system(size: 30 * s, weight: engine.board.speaker == p.id ? .bold : .regular)).foregroundStyle(engine.board.speaker == p.id ? gold : dim)
+                        Text(engine.label(p)).font(.system(size: 30 * s, weight: engine.board.speaker == p.id ? .bold : .regular)).foregroundStyle(engine.board.speaker == p.id ? gold : dim)
                     }
                 }
                 Spacer()
@@ -139,6 +214,9 @@ struct GameTVView: View {
                         Text("\(p.name) \(engine.scores[p.id] ?? 0)").font(f(44, s)).foregroundStyle(text)
                     }
                 }
+            }
+            if !engine.awards.isEmpty {
+                VStack(spacing: 8 * s) { ForEach(engine.awards, id: \.self) { Text($0).font(f(38, s)).foregroundStyle(gold) } }
             }
             Text("A memento for the attic").font(.system(size: 30 * s)).foregroundStyle(dim)
         }.padding(60 * s)

@@ -7,6 +7,7 @@ struct PlayerScreenView: View {
     let screen: PlayerScreen
     let level: ReadingLevel
     let submit: (_ index: Int?, _ order: [Int]?, _ text: String?, _ done: Bool?) -> Void
+    var react: ((String) -> Void)? = nil
     @State private var typed = ""
     @State private var picked: [Int] = []
     @StateObject private var speaker = Speaker()
@@ -37,7 +38,22 @@ struct PlayerScreenView: View {
                 }.buttonStyle(.bordered).tint(Theme.accent)
             }
         }
-        .onChange(of: screen) { _, _ in typed = ""; picked = []; speaker.stop() }
+        .onChange(of: screen) { _, new in
+            typed = ""; picked = []; speaker.stop()
+            if let g = new.good { UINotificationFeedbackGenerator().notificationOccurred(g ? .success : .warning) }
+            else if new.mode == .choose || new.mode == .type || new.mode == .order { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        }
+        .safeAreaInset(edge: .bottom) { if let react { reactionBar(react) } }
+    }
+
+    private func reactionBar(_ send: @escaping (String) -> Void) -> some View {
+        HStack(spacing: 6) {
+            ForEach(["😂", "🔥", "👏", "😮", "❤️", "🙏"], id: \.self) { e in
+                Button { send(e); UIImpactFeedbackGenerator(style: .soft).impactOccurred() } label: { Text(e).font(.title2).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.plain).accessibilityLabel("Send \(e)")
+            }
+        }
+        .padding(.horizontal, 8).background(Theme.surface, in: Capsule()).overlay(Capsule().stroke(Theme.line))
     }
 
     @ViewBuilder private var controls: some View {
@@ -52,10 +68,10 @@ struct PlayerScreenView: View {
             }
         case .type:
             VStack(spacing: 10) {
-                TextField("Missing word", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(screen.placeholder ?? "Missing word", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .font(.system(size: 22 * k)).padding(14).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line)).submitLabel(.done).onSubmit { send() }
-                Button { send() } label: { Text("Check").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }
+                Button { send() } label: { Text(screen.action ?? "Check").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }
                     .buttonStyle(.borderedProminent).tint(Theme.accent).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         case .order:
@@ -98,11 +114,11 @@ struct LocalPlayersEditor: View {
                         Label(prof.name, systemImage: on == nil ? "circle" : "checkmark.circle.fill").foregroundStyle(on == nil ? Theme.ink2 : Theme.accent).frame(minHeight: 44)
                     }.buttonStyle(.plain)
                     Spacer()
-                    if let on { levelMenu(on) }
+                    if let on { emojiMenu(on); levelMenu(on) }
                 }
             }
             ForEach(players.filter { $0.profileID == nil }) { g in
-                HStack { Label(g.name, systemImage: "person.fill").foregroundStyle(Theme.ink); Spacer(); levelMenu(g)
+                HStack { Label(g.name, systemImage: "person.fill").foregroundStyle(Theme.ink); Spacer(); emojiMenu(g); levelMenu(g)
                     Button { players.removeAll { $0.id == g.id } } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44) }.accessibilityLabel("Remove \(g.name)") }
             }
             HStack {
@@ -115,7 +131,20 @@ struct LocalPlayersEditor: View {
 
     private func toggle(_ prof: Profile) {
         if let i = players.firstIndex(where: { $0.profileID == prof.id }) { players.remove(at: i) }
-        else { players.append(Player(id: prof.id, name: prof.name, level: ReadingLevel.saved(for: prof.id), profileID: prof.id)) }
+        else { players.append(Player(id: prof.id, name: prof.name, level: ReadingLevel.saved(for: prof.id), emoji: UserDefaults.standard.string(forKey: "mv.emoji.\(prof.id.uuidString)") ?? "", profileID: prof.id)) }
+    }
+
+    private func emojiMenu(_ p: Player) -> some View {
+        Menu {
+            Button("Choose for me") { setFace("", for: p) }
+            ForEach(GameEngine.faces + ["🌟", "🚀", "🎸", "🍕", "🐻", "🦖"], id: \.self) { e in Button(e) { setFace(e, for: p) } }
+        } label: { Text(p.emoji.isEmpty ? "🙂" : p.emoji).font(.title3).frame(width: 44, height: 36).background(Theme.surface2, in: Capsule()) }
+        .accessibilityLabel("Pick a face for \(p.name)")
+    }
+
+    private func setFace(_ e: String, for p: Player) {
+        if let i = players.firstIndex(where: { $0.id == p.id }) { players[i].emoji = e }
+        if let pid = p.profileID { UserDefaults.standard.set(e, forKey: "mv.emoji.\(pid.uuidString)") }
     }
 
     private func levelMenu(_ p: Player) -> some View {
@@ -174,6 +203,7 @@ struct GameHostView: View {
         net.onJoin = { _ in sync() }
         net.onLeave = { _ in sync() }
         net.onAnswer = { engine.submit($0) }
+        net.onReact = { engine.react($0, $1) }
         engine.onCredit = { p, card in
             if let peer = p.peer { net.sendCredit(peer: peer, player: p.id, card: card) }
             else if let pid = p.profileID { model.credit(profile: pid, cardID: card) }
@@ -214,6 +244,13 @@ struct GameHostView: View {
                 }
             }
             section("Games") {
+                Menu {
+                    Button("Party night: Fake Verse, Duel, Last Word, Say It Your Way") { plan = [.fakeVerse, .duel, .lastWord, .remix] }
+                    Button("Teams: Cover Me, Chain, Where Is It?") { plan = [.coverMe, .chain, .whereIsIt] }
+                    Button("Quick: Beat the Clock, Blank Out") { plan = [.beatClock, .blankOut] }
+                    Button("Learning: Blank Out, Scramble, Discuss") { plan = [.blankOut, .scramble, .discuss] }
+                } label: { Label("Quick picks", systemImage: "sparkles").frame(minHeight: 44) }
+                Toggle("Sounds", isOn: Binding(get: { GameSounds.on }, set: { UserDefaults.standard.set($0, forKey: "mv.game.sounds") }))
                 ForEach(GameKind.allCases) { g in
                     HStack(alignment: .top, spacing: 10) {
                         Button { if plan.contains(g) { plan.remove(g) } else { plan.insert(g) } } label: {
@@ -222,6 +259,7 @@ struct GameHostView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(g.title).font(.headline).foregroundStyle(Theme.ink)
                             Text(g.blurb).font(.footnote).foregroundStyle(Theme.ink2)
+                            if g.minPlayers > engine.players.count { Text("Needs \(g.minPlayers)+ players. It will be skipped for now.").font(.caption).foregroundStyle(Theme.band) }
                             if plan.contains(g), g.scoreModes.count > 1 {
                                 Picker("Scoring", selection: Binding(get: { engine.modes[g] ?? .team }, set: { engine.modes[g] = $0 })) {
                                     ForEach(g.scoreModes) { Text($0.title).tag($0) }
@@ -295,21 +333,12 @@ struct GameHostView: View {
                 }
             }
             if let p = mine.first(where: { $0.id == acting }) ?? mine.first, let s = engine.screens[p.id] {
-                PlayerScreenView(screen: s, level: p.level) { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }
+                PlayerScreenView(screen: s, level: p.level, submit: { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { engine.react(p.id, $0) })
             }
         }
     }
 
-    private var nextTitle: String {
-        switch engine.phase {
-        case .read: "Begin"
-        case .play: engine.roundOpen ? "Reveal" : "Next"
-        case .between: "Next game"
-        case .discuss: "Next"
-        case .wrap: "Play again"
-        case .lobby: "Start"
-        }
-    }
+    private var nextTitle: String { engine.nextLabel }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2); content() }
@@ -320,8 +349,12 @@ struct GameHostView: View {
         picked = Set(model.cards.prefix(1).map(\.id)); acting = local.first?.id; sync()
         let args = ProcessInfo.processInfo.arguments
         let steps = args.firstIndex(of: "-gameSteps").flatMap { args[safe: $0 + 1] }.flatMap(Int.init) ?? 0
+        if let k = args.firstIndex(of: "-gameKind").flatMap({ args[safe: $0 + 1] }).flatMap(GameKind.init(rawValue:)) { plan = [k] }
+        local.append(contentsOf: [Player(name: "Mia", level: .reader), Player(name: "Eli", level: .reader), Player(name: "Zoe", level: .learning)].filter { _ in args.contains("-gameMore") })
+        sync()
         startGame()
         for _ in 0..<steps { engine.next() }
+        if args.contains("-gameBots") { for p in engine.players { if let a = engine.debugCorrect(for: p) { engine.submit(a) } } }
         if args.contains("-gameTV") { showTV = true }
     }
 }
@@ -361,13 +394,7 @@ private struct TVFull: View {
         .onDisappear { TVLink.rotate(toLandscape: false); UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private var nextTitle: String {
-        switch engine.phase {
-        case .read: "Begin"
-        case .play: engine.roundOpen ? "Reveal" : "Next"
-        default: "Next"
-        }
-    }
+    private var nextTitle: String { engine.nextLabel }
 }
 
 // MARK: Join
@@ -430,7 +457,7 @@ struct GameJoinView: View {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(local) { p in Button(p.name) { acting = p.id }.buttonStyle(.bordered).tint(acting == p.id ? Theme.accent : Theme.ink2) } } }
             }
             if let p = local.first(where: { $0.id == acting }) ?? local.first, let s = net.screens[p.id] {
-                PlayerScreenView(screen: s, level: p.level) { i, o, t, d in net.answer(Answer(player: p.id, index: i, order: o, text: t, done: d)) }
+                PlayerScreenView(screen: s, level: p.level, submit: { i, o, t, d in net.answer(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { net.react(p.id, $0) })
             } else { Text("Waiting for the game to start…").foregroundStyle(Theme.ink2) }
         }
     }
