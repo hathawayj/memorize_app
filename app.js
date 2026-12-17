@@ -12,6 +12,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const options = (values, selected) => values.map(([id,name]) => `<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(name)}</option>`).join('')
 const modes = ['Read','Blanks','Initials','Recall']
 let blankStep = 3
+let round = 1
 const stepLabel = n => n===1?'every word':'every '+n+(n===2?'nd':'rd')+' word'
 // A card is in a hand when the schedule says so, or when it was marked "Needs work" yesterday.
 const isDue=(card,date)=>Boolean(phase(card.start,date)) || card.retry===date
@@ -643,14 +644,14 @@ function displayPage(element,at){
   element.textContent=state.pages[state.page]
   const part=state.pages.length>1?`Page ${state.page+1}/${state.pages.length} · `:''
   state.counter.textContent=part+`Card ${state.index+1}/${state.total}`
-  state.back.disabled=state.page===0 && state.index===0
-  state.forward.disabled=state.page===state.pages.length-1 && state.index===state.total-1
+  state.back.disabled=!state.wrap && state.page===0 && state.index===0
+  state.forward.disabled=!state.wrap && state.page===state.pages.length-1 && state.index===state.total-1
 }
 const verseObserver=new ResizeObserver(entries=>entries.forEach(entry=>{
   const quote=entry.target.querySelector(".quote")
   if(quote) fitVerse(quote)
 }))
-function watchVerse(element,index,total,initialPage,changeCard) {
+function watchVerse(element,index,total,initialPage,changeCard,wrap=false) {
   const face=element.closest('article')
   const counter=document.createElement('output')
   counter.className='card-count'
@@ -664,7 +665,7 @@ function watchVerse(element,index,total,initialPage,changeCard) {
       const state=passages.get(element)
       const next=state.page+delta
       if(next>=0 && next<state.pages.length) displayPage(element,next)
-      else if(index+delta>=0 && index+delta<total){
+      else if((wrap && total>1) || (index+delta>=0 && index+delta<total)){
         const keyboardFocus=button.matches(':focus-visible')
         changeCard(delta)
         if(keyboardFocus){
@@ -691,7 +692,7 @@ function watchVerse(element,index,total,initialPage,changeCard) {
   face.addEventListener('pointercancel',()=>{swipe=null})
   const back=tapZone(-1,'Go back one page or card')
   const forward=tapZone(1,'Go forward one page or card')
-  passages.set(element,{text:element.textContent,page:initialPage,pages:[],index,total,counter,back,forward})
+  passages.set(element,{text:element.textContent,page:initialPage,pages:[],index,total,counter,back,forward,wrap:wrap&&total>1})
   fitVerse(element)
   verseObserver.observe(face)
 }
@@ -763,7 +764,7 @@ function handIsComplete(){
 }
 function doneBanner(){
   const next=nextHandDay()
-  return `<div class="done-banner" role="status"><strong>Today’s hand is complete.</strong><span>${next?'Next hand: '+formatDay(next)+'.':'Add more verses in the Library whenever you like.'}</span></div>`
+  return `<div class="done-banner" role="status"><strong>Today’s hand is complete.</strong><span>${next?'Next hand: '+formatDay(next)+'. ':'Add more verses in the Library whenever you like. '}Keep going: swipe past the last card to go around again.</span></div>`
 }
 // Counts today's review for the open card, from the 10-second timer or the Done button.
 function recordReview(){
@@ -777,7 +778,7 @@ function recordReview(){
     face.querySelector('.foot span:last-child').textContent='Studied '+current.studies.length+(current.studies.length===1?' time':' times')
     face.querySelector('.tracking').outerHTML=trackingStrip(current)
     if(!face.querySelector('.counted')) face.querySelector('.foot').insertAdjacentHTML('beforebegin','<span class="counted">✓ Counted today</span>')
-    $('autoStatus').textContent=handProgress(cards.filter(card=>isDue(card,day)))
+    $('autoStatus').textContent=handProgress(cards.filter(card=>isDue(card,day)))+(round>1?' · Round '+round:'')
     $('autoStatus').nextElementSibling.textContent='Swipe or tap the card edges to turn. This card was reviewed today.'
     if($('doneCard')) $('doneCard').textContent='Next card →'
     if(handIsComplete() && !document.querySelector('.done-banner')) $('autoStatus').insertAdjacentHTML('beforebegin',doneBanner())
@@ -809,19 +810,23 @@ function study(initialPage=0) {
   }
   const studied=current.studies.includes(day)
   const last=index===due.length-1
-  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,false)}${mode===3&&revealed?rateRow(current):''}<div class="hand-actions"><button class="primary" id="doneCard">${studied?(last?'Finish':'Next card →'):'Done · count it'}</button></div>${handIsComplete()?doneBanner():''}<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}</p><p class="hand-counts">Swipe or tap the card edges to turn. ${studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
+  const lap=due.length>1&&last&&handIsComplete()
+  $('practicePane').innerHTML=`${studyDesk(current,mode,revealed,false)}${mode===3&&revealed?rateRow(current):''}<div class="hand-actions"><button class="primary" id="doneCard">${studied?(lap?'Go around again ↻':'Next card →'):'Done · count it'}</button></div>${handIsComplete()?doneBanner():''}<p id="autoStatus" class="hand-counts" role="status">${handProgress(due)}${round>1?' · Round '+round:''}</p><p class="hand-counts">Swipe or tap the card edges to turn. ${studied?'This card was reviewed today.':'Reading for 10 seconds records a review.'}</p>`
   document.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>{mode=Number(btn.dataset.mode);revealed=false;study()})
   if($('reveal')) $('reveal').onclick=()=>{revealed=!revealed;study()}
   document.querySelector('[data-blank-step]')?.addEventListener('click',()=>{blankStep=blankStep===1?3:blankStep-1;study()})
   wireRate($('practicePane'),current)
   $('doneCard').onclick=()=>{
     recordReview()
-    if(index<due.length-1){index++;revealed=false;study();window.scrollTo(0,0)}
-    else study()
+    if(due.length>1){
+      if(index===due.length-1) round++
+      index=(index+1)%due.length;revealed=false;study();window.scrollTo(0,0)
+    }else study()
   }
   watchVerse(document.querySelector('.study-desk .quote'),index,Math.max(1,due.length),initialPage,delta=>{
-    index+=delta;revealed=false;study(delta<0?Infinity:0)
-  })
+    if(delta>0 && index===due.length-1) round++
+    index=(index+delta+due.length)%due.length;revealed=false;study(delta<0?Infinity:0)
+  },true)
 }
 function rateRow(card){
   const last=recallLabel(Object.values(card.ratings||{}).at(-1))
@@ -1012,7 +1017,7 @@ $('renameForm').onsubmit=e=>{
   next.people.find(item=>item.id===person.id).name=name
   if(saveFamily(next)){person.name=name;showIdentity();listPeople();$('renamePanel').open=false}
 }
-function refreshDay(){if(calendarDay()!==day){day=calendarDay();index=0;revealed=false;render()}}
+function refreshDay(){if(calendarDay()!==day){day=calendarDay();index=0;round=1;revealed=false;render()}}
 window.addEventListener('focus',refreshDay)
 setInterval(refreshDay,10000)
 render()
