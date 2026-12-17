@@ -6,7 +6,6 @@ struct FamilyView: View {
     @ObservedObject private var cloud = CloudSync.shared
     @State private var showCreate = false
     @State private var selected: ReceivedShare?
-    @State private var hosting = false
     @State private var joining = false
     @State private var mementos = MementoShelf.load()
 
@@ -24,11 +23,11 @@ struct FamilyView: View {
         .background(Theme.bg)
         .refreshable { await cloud.syncNow() }
         .sheet(isPresented: $showCreate) { CreateShareSheet() }
-        .fullScreenCover(isPresented: $hosting, onDismiss: { mementos = MementoShelf.load() }) { GameHostView() }
+        .onChange(of: model.gameHostOpen) { _, open in if !open { mementos = MementoShelf.load() } }
         .sheet(isPresented: $joining) { GameJoinView() }
         .onAppear {
             mementos = MementoShelf.load()
-            if ProcessInfo.processInfo.arguments.contains("-gameDemo") { hosting = true }
+            if ProcessInfo.processInfo.arguments.contains("-gameDemo") { model.gameHostOpen = true }
         }
         .sheet(item: $selected) { SharedDetailView(share: $0) }
     }
@@ -41,7 +40,7 @@ struct FamilyView: View {
             }
             Text("Play with the verses you're learning. The TV is the board and every phone is a controller.").font(.footnote).foregroundStyle(Theme.ink2)
             HStack(spacing: 10) {
-                Button { hosting = true } label: { Text("Host a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                Button { model.gameHostOpen = true } label: { Text(GameEngine.shared.hosting ? "Back to the game" : "Host a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 Button { joining = true } label: { Text("Join a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.bordered).tint(Theme.accent)
             }
             if !mementos.isEmpty {

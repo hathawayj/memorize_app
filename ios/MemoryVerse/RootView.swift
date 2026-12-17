@@ -4,6 +4,7 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
+    @ObservedObject private var game = GameEngine.shared
 
     var body: some View {
         TabView(selection: $model.tab) {
@@ -15,6 +16,21 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .fullScreenCover(isPresented: $model.gameHostOpen) { GameHostView() }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if game.hosting && !model.gameHostOpen {
+                Button { model.gameHostOpen = true } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "tv.fill")
+                        Text("Family game running on the TV").font(.footnote.weight(.semibold))
+                        Spacer()
+                        Text("Back to the game").font(.footnote.weight(.bold))
+                    }
+                    .foregroundStyle(Theme.onAccent).padding(.horizontal, 16).frame(minHeight: 40).background(Theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
         .onOpenURL { url in
             if url.isFileURL { model.pendingImport = [url]; model.tab = .library }

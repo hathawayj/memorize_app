@@ -14,6 +14,36 @@ final class TVLink: ObservableObject {
     static var landscapeOnly = false
 
     private var tokens: [NSObjectProtocol] = []
+    private var registration: AnyObject?
+    private weak var registeredOn: UIViewController?
+    /// True while this app has asked the system for a TV screen of its own.
+    @Published private(set) var registered = false
+
+    /// iOS 27 only gives the app a second screen when the app registers what to draw there (earlier versions
+    /// ask the app delegate by themselves). Call this when a game starts; the TV then shows the board while
+    /// the phone stays free. Without it the TV just copies the phone.
+    func registerTV() {
+        #if !targetEnvironment(macCatalyst)
+        guard #available(iOS 27.0, *) else { registered = true; return }
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.session.role == .windowApplication })?.windows.first(where: \.isKeyWindow)?.rootViewController
+            ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.windows.first?.rootViewController else { return }
+        if registeredOn === root, registration != nil { return }
+        unregisterTV()
+        let configuration = UISceneConfiguration()
+        configuration.delegateClass = TVSceneDelegate.self
+        registration = root.registerSceneAccessory(.externalNonInteractive(sceneConfiguration: configuration))
+        registeredOn = root
+        registered = true
+        #endif
+    }
+
+    func unregisterTV() {
+        #if !targetEnvironment(macCatalyst)
+        if #available(iOS 27.0, *), let r = registration as? UISceneAccessoryRegistration { registeredOn?.unregisterSceneAccessory(r) }
+        #endif
+        registration = nil; registeredOn = nil; registered = false
+    }
 
     private init() {
         let nc = NotificationCenter.default

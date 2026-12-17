@@ -25,6 +25,8 @@ final class GameEngine: ObservableObject {
     @Published private(set) var memento: Memento?
     @Published var code = String(Int.random(in: 1000...9999))
     @Published private(set) var reactions: [Reaction] = []
+    /// True from the moment the host opens a game until they end it. The game keeps running if the host screen is minimized.
+    @Published var hosting = false
     @Published private(set) var awards: [String] = []
 
     /// Called when a right answer should count as that person's review of the verse.

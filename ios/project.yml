@@ -37,11 +37,6 @@ targets:
         NSBonjourServices: [_mvgame._tcp, _mvgame._udp]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
-          UISceneConfigurations:
-            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
-              - UISceneClassName: UIWindowScene
-                UISceneConfigurationName: TV
-                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).TVSceneDelegate
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Scripture

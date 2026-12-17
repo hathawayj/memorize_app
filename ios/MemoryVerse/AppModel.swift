@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     @Published var libraryDeep = false
     /// Files handed to the app (Open in, or the test hook) waiting for Add scripture to read them.
     @Published var pendingImport: [URL] = []
+    /// The family game host screen. Lives at the top of the app so the game can keep running while you use other tabs.
+    @Published var gameHostOpen = false
 
     private var packsWatcher: AnyCancellable?
 

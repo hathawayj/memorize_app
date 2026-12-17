@@ -175,6 +175,7 @@ struct GameHostView: View {
     @State private var acting: UUID?
     @State private var showTV = false
     @State private var note = ""
+    @State private var leaving = false
 
     var body: some View {
         NavigationStack {
@@ -185,7 +186,12 @@ struct GameHostView: View {
             }
             .background(Theme.bg)
             .navigationTitle("Family game").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { close() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(engine.phase == .lobby ? "Close" : "Minimize") { if engine.phase == .lobby { close() } else { leaving = true } } } }
+            .confirmationDialog("The game is running", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Keep it running and use the app") { dismiss() }
+                Button("End the game", role: .destructive) { close() }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("The TV keeps showing the game. A banner at the top brings you back.") }
             .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine, controls: engine.phase != .lobby) }
             .onChange(of: engine.phase) { old, new in
                 // Mirroring copies this phone's screen, so once the game starts the big board takes over this screen.
@@ -196,6 +202,17 @@ struct GameHostView: View {
     }
 
     private func begin() {
+        TVLink.shared.registerTV()
+        UIApplication.shared.isIdleTimerDisabled = true
+        if engine.hosting {
+            // Coming back to a game that kept running: pick it up as it is.
+            local = engine.players.filter { $0.peer == nil }
+            acting = acting ?? local.first?.id
+            net.onAnswer = { engine.submit($0) }
+            net.onReact = { engine.react($0, $1) }
+            return
+        }
+        engine.hosting = true
         if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
         if picked.isEmpty, let c = model.hand.first ?? model.cards.first { picked = [c.id] }
         engine.reset()
@@ -219,7 +236,11 @@ struct GameHostView: View {
         acting = acting ?? local.first?.id
     }
 
-    private func close() { engine.reset(); GameNet.shared.stop(); dismiss() }
+    private func close() {
+        engine.reset(); engine.hosting = false; GameNet.shared.stop()
+        TVLink.shared.unregisterTV(); UIApplication.shared.isIdleTimerDisabled = false
+        model.gameHostOpen = false; dismiss()
+    }
 
     // Setup
 
@@ -280,14 +301,14 @@ struct GameHostView: View {
         section("Big screen") {
             switch tv.state {
             case .separate:
-                Label("A TV is connected. It will show the game board while this phone stays your controller.", systemImage: "tv.fill").foregroundStyle(Theme.ok)
+                Label("A TV is connected and has its own screen. It shows the board while this phone stays free: tap Minimize and use any part of the app.", systemImage: "tv.fill").foregroundStyle(Theme.ok)
             case .mirroring:
                 Label("This phone is being mirrored to a screen. When the game starts, this phone becomes the big board.", systemImage: "rectangle.on.rectangle").foregroundStyle(Theme.ok)
                 Text("A mirrored phone shows the TV exactly what its own screen shows, so you cannot also play on it. Play from other phones: Family › Join a game.")
                     .font(.footnote).foregroundStyle(Theme.ink2)
             case .none:
                 Label("No TV connected yet.", systemImage: "tv").foregroundStyle(Theme.ink2)
-                Text("1. Open Control Center, tap Screen Mirroring, pick the TV (or plug in a cable).\n2. Come back to this app. This line will change when the TV is found.\n3. If the TV just copies this phone, use the button below instead.")
+                Text("1. Open Control Center, tap Screen Mirroring, pick the TV (or plug in a cable).\n2. Come back to this app. This line changes when the TV gets its own screen.\n3. If the TV just copies this phone, use the button below instead.")
                     .font(.footnote).foregroundStyle(Theme.ink2)
             }
             Button { showTV = true } label: { Label("Use this phone as the big screen", systemImage: "rectangle.landscape.rotate").frame(minHeight: 44) }.buttonStyle(.bordered)
