@@ -42,6 +42,7 @@ targets:
               - UISceneClassName: UIWindowScene
                 UISceneConfigurationName: TV
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).TVSceneDelegate
+        LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Scripture
             CFBundleTypeRole: Viewer
