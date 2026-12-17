@@ -124,8 +124,8 @@ main{padding-top:18px;padding-bottom:32px}
 .flash .reveal{align-self:flex-start;position:relative;z-index:2;margin:4px 0;padding:6px 14px;min-height:40px;
   border:1px solid #6b5f4866;border-radius:99px;color:var(--card-ink);background:#ffffff66;font-size:14px;font-weight:600}
 .flash .reveal:hover{background:#ffffffb0}
-#openPractice{position:relative;z-index:2;margin-left:auto;font:600 13px var(--ui);padding:4px 12px;min-height:36px;
-  border:1px solid #6b5f4866;border-radius:99px}
+#openPractice{position:relative;z-index:2;align-self:flex-start;margin:2px 0 6px;font:600 14px var(--ui);padding:6px 14px;min-height:40px;
+  border:1px solid #6b5f4866;border-radius:99px;background:#ffffff66;color:var(--card-ink)}
 .flash .tap-zone{position:absolute;top:56px;bottom:0;width:50%;border:0;border-radius:0;background:transparent;z-index:1;min-height:0}
 .flash .tap-zone.left{left:0}.flash .tap-zone.right{right:0}
 .flash .tap-zone:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
@@ -165,7 +165,11 @@ main{padding-top:18px;padding-bottom:32px}
 .box-mode{display:flex;padding:3px;background:var(--surface-2);border-radius:12px}
 .box-mode button{min-height:38px;padding:4px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .box-mode [aria-pressed=true]{background:var(--seg);color:var(--ink);box-shadow:0 1px 3px #0003}
-.box-search{display:grid;gap:8px;margin-bottom:16px}
+.box-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin-bottom:12px}
+.box-search #searchCards{grid-column:1/-1;margin-bottom:4px}
+#boxTotals{grid-row:2;grid-column:1}
+#boxOutline{grid-row:2;grid-column:2}
+#boxOutline[open]{grid-row:3;grid-column:1/-1}
 #searchCards{width:100%;min-height:46px;padding:10px 14px;font-size:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 #boxOutline>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--accent)}
 #boxTotals{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}

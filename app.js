@@ -461,7 +461,7 @@ function mountBox(host,filed,{initial=0,shared=false,onCard}={}){
     const old=$('boxQuote')
     if(old) verseObserver.unobserve(old.closest("article"))
     $('boxFace').dataset.stock=paperStock(card)
-    $('boxFace').innerHTML=`<div class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small>${!shared && due?'<button id="openPractice">Practice ↑</button>':''}</div><p class="quote" id="boxQuote" dir="auto">${esc(card.text)}</p>${dated?`<div class="foot"><span>${status}${shared?'':' · Start '+formatDay(card.start)}</span><span>${card.studies.length} study days${lastScore?' · Recall: '+lastScore:''}</span></div>${trackingStrip(card)}` : ''}`
+    $('boxFace').innerHTML=`<div class="ref card-heading">${esc(card.ref)} <small>${esc(card.edition)}</small></div><p class="quote" id="boxQuote" dir="auto">${esc(card.text)}</p>${!shared && due?'<button id="openPractice">Practice this card ↑</button>':''}${dated?`<div class="foot"><span>${status}${shared?'':' · Start '+formatDay(card.start)}</span><span>${card.studies.length} study days${lastScore?' · Recall: '+lastScore:''}</span></div>${trackingStrip(card)}` : ''}`
     if(!shared && due) $('openPractice').onclick=()=>{
       index=cards.filter(c=>phase(c.start,day)).indexOf(card)
       showView('hand');revealed=false;study();$('practicePane').scrollIntoView({block:'nearest'})
@@ -882,7 +882,7 @@ try {
     if(await fillSampleHistory()===false || await includeLongVerse()===false) throw Error('Could not save the example box.')
   }
   if(edition) activate(edition)
-  else {pack=null;book=null;chapter=null;suggested=null}
+  else if(!pack){activate(await loadEdition(builtinPack));catalog.set(pack.meta.id,pack.meta.title||pack.meta.id)}
   ready=true;navigate(page)
   $('familyButton').disabled=false
 } catch(err){ready=true;pack=null;suggested=null;navigate('study');$('familyButton').disabled=false;$('message').textContent='Library could not be opened. '+err.message}
