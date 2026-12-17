@@ -11,7 +11,7 @@ struct RootView: View {
             screen(BoxView()).tabItem { Label("Box", systemImage: "archivebox") }.tag(AppTab.box)
             screen(QuizView()).tabItem { Label("Quiz", systemImage: "questionmark.circle") }.tag(AppTab.quiz)
             screen(FamilyView()).tabItem { Label("Family", systemImage: "person.2") }.tag(AppTab.family)
-            screen(LibraryView()).tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
+            screen(LibraryView(), header: !model.libraryDeep).tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
         }
         .tint(Theme.accent)
         .sheet(isPresented: $showSettings) { SettingsView() }
@@ -22,9 +22,9 @@ struct RootView: View {
         .preferredColorScheme(model.state.settings.appearance == .light ? .light : model.state.settings.appearance == .dark ? .dark : nil)
     }
 
-    private func screen<V: View>(_ view: V) -> some View {
+    private func screen<V: View>(_ view: V, header: Bool = true) -> some View {
         VStack(spacing: 0) {
-            HStack {
+            if header { HStack {
                 HStack(spacing: 8) {
                     Image("BrandMark").resizable().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     (Text("Memory").font(.system(size: 22, weight: .semibold, design: .serif)) +
@@ -39,7 +39,7 @@ struct RootView: View {
                 }
                 .accessibilityLabel("Profile and settings, current profile \(model.profile.name)")
             }
-            .padding(.horizontal, 18).padding(.vertical, 6).background(Theme.bg)
+            .padding(.horizontal, 18).padding(.vertical, 6).background(Theme.bg) }
             view
         }
         .background(Theme.bg)

@@ -36,7 +36,8 @@ struct Pack: Decodable, Identifiable, Hashable {
 /// Scripture packs bundled with the app, decoded on demand and cached.
 @MainActor
 final class PackLibrary: ObservableObject {
-    static let ids = ["bible-kjv-1769-en", "lds-bom-1920-en", "lds-dc-1921-en"]
+    /// Only the public-domain KJV ships with the app. Everything else is imported.
+    static let ids = ["bible-kjv-1769-en"]
     @Published private(set) var packs: [String: Pack] = [:]
     @Published private(set) var loading = false
 

@@ -27,6 +27,8 @@ final class AppModel: ObservableObject {
     @Published var tab: AppTab = .hand
     /// Set by the Box's "Practice" button to open the Hand on a specific card.
     let packs = PackLibrary()
+    /// True while the Library is showing a book, chapter or verses, so the app header gives way to the navigation bar.
+    @Published var libraryDeep = false
 
     init() { state = Persistence.load() }
 
@@ -169,9 +171,9 @@ final class AppModel: ObservableObject {
     /// A year of simulated history so the Box and Hand have something to show.
     func loadSampleHistory() async {
         await packs.loadAll()
-        guard let kjv = packs.packs[PackLibrary.ids[0]], let bom = packs.packs[PackLibrary.ids[1]] else { return }
+        guard let kjv = packs.packs[PackLibrary.ids[0]] else { return }
         var verses: [(Pack, PackBook, PackVerse)] = []
-        for (pack, code, chapters) in [(kjv, "PSA", [23, 1, 91, 121]), (kjv, "JHN", [3]), (bom, "1NE", [3, 17]), (kjv, "PRO", [3])] as [(Pack, String, [Int])] {
+        for (pack, code, chapters) in [(kjv, "PSA", [23, 1, 91, 121]), (kjv, "JHN", [3]), (kjv, "ROM", [8]), (kjv, "MAT", [5, 6]), (kjv, "PRO", [3])] as [(Pack, String, [Int])] {
             guard let book = pack.books.first(where: { $0.code == code }) else { continue }
             for chapter in chapters { for verse in book.verses(in: chapter) { verses.append((pack, book, verse)) } }
         }
