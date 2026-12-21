@@ -120,53 +120,6 @@ struct PlayerScreen: Codable, Equatable {
     var action: String?
 }
 
-struct TVWord: Equatable {
-    enum State { case shown, hidden, glow, done }
-    var text: String
-    var state: State = .shown
-}
-
-/// One choice on the TV: a phrase to pick from, then who wrote it and how many votes it got.
-struct TVOption: Equatable {
-    enum State { case normal, real, fake }
-    var text: String
-    var state: State = .normal
-    var votes = 0
-    var author = ""
-}
-
-/// A line on the TV: a person or team, with a status and an optional bar.
-struct TVRow: Equatable {
-    enum State { case normal, active, good, bad, out }
-    var label: String
-    var detail = ""
-    var fraction: Double?
-    var state: State = .normal
-}
-
-struct Reaction: Identifiable, Equatable {
-    let id = UUID()
-    var emoji: String
-    var name: String
-    var at = Date()
-}
-
-/// What the TV draws. Pure data: the TV view has no rules of its own.
-struct TVBoard: Equatable {
-    var kicker = ""
-    var reference = ""
-    var words: [TVWord] = []
-    var headline = ""
-    var detail = ""
-    var answered: Set<UUID> = []
-    var speaker: UUID?
-    var reveal = false
-    var options: [TVOption] = []
-    var rows: [TVRow] = []
-    /// When set, the TV shows a countdown to this moment.
-    var deadline: Date?
-}
-
 struct Memento: Codable, Identifiable, Hashable {
     var id = UUID()
     var ref: String

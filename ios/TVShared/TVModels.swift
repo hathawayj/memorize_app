@@ -1,0 +1,79 @@
+import Foundation
+
+struct TVWord: Equatable, Codable {
+    enum State: String, Codable { case shown, hidden, glow, done }
+    var text: String
+    var state: State = .shown
+}
+
+/// One choice on the TV: a phrase to pick from, then who wrote it and how many votes it got.
+struct TVOption: Equatable, Codable {
+    enum State: String, Codable { case normal, real, fake }
+    var text: String
+    var state: State = .normal
+    var votes = 0
+    var author = ""
+}
+
+/// A line on the TV: a person or team, with a status and an optional bar.
+struct TVRow: Equatable, Codable {
+    enum State: String, Codable { case normal, active, good, bad, out }
+    var label: String
+    var detail = ""
+    var fraction: Double?
+    var state: State = .normal
+}
+
+struct Reaction: Identifiable, Equatable {
+    let id = UUID()
+    var emoji: String
+    var name: String
+    var at = Date()
+}
+
+/// What the TV draws for the question on screen. Pure data: the TV view has no rules of its own.
+struct TVBoard: Equatable, Codable {
+    var kicker = ""
+    var reference = ""
+    var words: [TVWord] = []
+    var headline = ""
+    var detail = ""
+    var answered: Set<UUID> = []
+    var speaker: UUID?
+    var reveal = false
+    var options: [TVOption] = []
+    var rows: [TVRow] = []
+    /// When set, the TV shows a countdown to this moment.
+    var deadline: Date?
+}
+
+struct TVPlayer: Equatable, Codable, Identifiable { var id: UUID; var name: String; var label: String }
+
+/// Everything the big screen needs to draw one moment of the game. The phone builds it and the TV only draws it,
+/// whether the TV is a second screen of the phone or the Apple TV app.
+struct TVState: Equatable, Codable {
+    enum Phase: String, Codable { case lobby, board, wrap }
+    var phase: Phase = .lobby
+    var between = false
+    var playing = false
+    var code = ""
+    var players: [TVPlayer] = []
+    var scores: [UUID: Int] = [:]
+    var showsMeter = false
+    var meter = 0
+    var meterGoal = 10
+    var verseRef = ""
+    var verseText = ""
+    var showsMeterAtWrap = false
+    var showsScoresAtWrap = false
+    var awards: [String] = []
+    var board = TVBoard()
+}
+
+/// Phone to Apple TV messages.
+enum TVMsg: Codable {
+    /// The state to draw, and how many seconds are left on the countdown (so a TV clock that differs doesn't matter).
+    case state(TVState, deadlineLeft: Double?)
+    case reaction(emoji: String, name: String)
+    case hello(String)
+}

@@ -22,7 +22,9 @@ struct MemoryVerseApp: App {
                         model.refresh()
                     }
                     if ProcessInfo.processInfo.arguments.contains("-sampleData") && !model.hasExampleBox { await model.addExampleBox(select: true) }
-                    if ProcessInfo.processInfo.arguments.contains("-gameSelfTest") { NSLog("GAMETEST %@", GameEngine.selfTest()) }
+                    if ProcessInfo.processInfo.arguments.contains("-gameSelfTest") { NSLog("GAMETEST %@", GameEngine.selfTest())
+                        let st = GameEngine.shared.tvState
+                        if let d = try? JSONEncoder().encode(TVMsg.state(st, deadlineLeft: 12)), case .state(let back, let left)? = try? JSONDecoder().decode(TVMsg.self, from: d) { NSLog("GAMETEST tvwire roundtrip=%@ bytes=%d left=%@", back == st ? "equal" : "DIFFERENT", d.count, String(describing: left)) } else { NSLog("GAMETEST tvwire FAILED to encode/decode") } }
                     if ProcessInfo.processInfo.arguments.contains("-seedHistory") && GameHistory.load().isEmpty {
                         let names = [("Josh", "🦊"), ("Ava", "🐼"), ("Sam", "🦁"), ("Mia", "🐸")]
                         for n in 0..<4 {

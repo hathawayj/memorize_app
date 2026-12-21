@@ -215,3 +215,9 @@ design above leaves the door open to it.
 ## Party games (second build)
 
 Six more games for 3 to 8 players, played on phones with the board on the TV: **Fake Verse** (write a believable fake, vote for the real one), **Verse Duel** (two race, winner stays on), **Cover Me** (teams; your phone shows a word your teammate is missing), **Say It Your Way** (rewrite the verse in a silly-but-kind voice, vote), **Last Word Standing** (elimination, timed) and **Beat the Clock** (60 seconds). Also: emoji faces, reaction buttons that float up the TV, haptics and sounds, awards at the end, and Quick picks in setup. Not built: Whose Word (needs paraphrases), Chapter Heist (needs rules).
+
+## Apple TV app
+
+`ios/MemoryVerseTV` is a small tvOS app. The host phone still runs the game. It finds the Apple TV over the local network (Multipeer service `mvtv`) and sends only what to draw (`TVState`, see `ios/TVShared`). The TV draws it with the same `GameTVView` the phone uses for AirPlay and the full-screen board, so the two stay identical. The AirPlay and mirroring options are unchanged.
+
+Install on a paired Apple TV from Xcode (scheme MemoryVerseTV). The TV shows its name, and the phone lists it under Family › Host a game › Big screen › Apple TV app. The TV used last time connects by itself.

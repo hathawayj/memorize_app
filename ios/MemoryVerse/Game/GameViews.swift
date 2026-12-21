@@ -168,6 +168,7 @@ struct GameHostView: View {
     @ObservedObject private var engine = GameEngine.shared
     @ObservedObject private var net = GameNet.shared
     @ObservedObject private var tv = TVLink.shared
+    @ObservedObject private var cast = TVCast.shared
     @Environment(\.dismiss) private var dismiss
     @State private var local: [Player] = []
     @State private var picked: Set<String> = []
@@ -212,6 +213,7 @@ struct GameHostView: View {
             net.onReact = { engine.react($0, $1) }
             return
         }
+        TVCast.shared.start()
         engine.hosting = true
         if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
         if picked.isEmpty, let c = model.hand.first ?? model.cards.first { picked = [c.id] }
@@ -237,7 +239,7 @@ struct GameHostView: View {
     }
 
     private func close() {
-        engine.reset(); engine.hosting = false; GameNet.shared.stop()
+        engine.reset(); engine.hosting = false; GameNet.shared.stop(); TVCast.shared.stop()
         TVLink.shared.unregisterTV(); UIApplication.shared.isIdleTimerDisabled = false
         model.gameHostOpen = false; dismiss()
     }
@@ -299,6 +301,8 @@ struct GameHostView: View {
 
     private var tvSection: some View {
         section("Big screen") {
+            appleTV
+            Text("Or use this phone's own connection:").font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.top, 4)
             switch tv.state {
             case .separate:
                 Label("A TV is connected and has its own screen. It shows the board while this phone stays free: tap Minimize and use any part of the app.", systemImage: "tv.fill").foregroundStyle(Theme.ok)
@@ -314,6 +318,26 @@ struct GameHostView: View {
             Button { showTV = true } label: { Label("Use this phone as the big screen", systemImage: "rectangle.landscape.rotate").frame(minHeight: 44) }.buttonStyle(.bordered)
             Text("Full-screen, sideways, with the controls a tap away. Mirror this phone to the TV, and other people join from their own phones.")
                 .font(.footnote).foregroundStyle(Theme.ink2)
+        }
+    }
+
+    /// The MemoryVerse app on an Apple TV: the phone sends only what to draw, so nothing is mirrored.
+    @ViewBuilder private var appleTV: some View {
+        if let name = cast.connected {
+            HStack {
+                Label("Showing on \(name)", systemImage: "appletv.fill").foregroundStyle(Theme.ok)
+                Spacer()
+                Button("Disconnect") { cast.disconnect() }.buttonStyle(.bordered)
+            }
+        } else {
+            Label("Apple TV app", systemImage: "appletv").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            if cast.found.isEmpty {
+                Text("Open MemoryVerse on your Apple TV and it appears here. Both need the same Wi-Fi.").font(.footnote).foregroundStyle(Theme.ink2)
+            }
+            ForEach(cast.found) { tvHost in
+                Button { cast.connect(tvHost) } label: { Label("Show on \(tvHost.name)", systemImage: "tv").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+            }
+            if !cast.message.isEmpty { Text(cast.message).font(.footnote).foregroundStyle(Theme.band) }
         }
     }
 
@@ -333,10 +357,12 @@ struct GameHostView: View {
 
     private var running: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if tv.state == .separate {
+            if let name = cast.connected {
+                Label("\(name) is showing the board.", systemImage: "appletv.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.ok)
+            } else if tv.state == .separate {
                 Label("The TV is showing the board.", systemImage: "tv.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.ok)
             } else {
-                GameTVView(engine: engine).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                GameTVView(state: engine.tvState, reactions: engine.reactions).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
                     .onTapGesture { showTV = true }
                 Button { showTV = true } label: { Label("Use this phone as the big screen", systemImage: "rectangle.landscape.rotate").frame(minHeight: 44) }.buttonStyle(.bordered)
             }
@@ -391,7 +417,7 @@ private struct TVFull: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
-            GameTVView(engine: engine).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
+            GameTVView(state: engine.tvState, reactions: engine.reactions).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
             if bar {
                 HStack(spacing: 12) {
                     if controls && engine.phase != .wrap {

@@ -20,6 +20,7 @@ targets:
     sources:
       - path: MemoryVerse
       - path: Shared
+      - path: TVShared
     info:
       path: MemoryVerse/Info.plist
       properties:
@@ -86,10 +87,40 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.widgets
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+  MemoryVerseTV:
+    type: application
+    platform: tvOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: MemoryVerseTV
+      - path: TVShared
+      - path: Shared/Theme.swift
+      - path: Shared/Models.swift
+      - path: Shared/Schedule.swift
+      - path: Shared/Resources/SortsMillGoudy-Regular.ttf
+    info:
+      path: MemoryVerseTV/Info.plist
+      properties:
+        CFBundleDisplayName: MemoryVerse
+        UIAppFonts: [SortsMillGoudy-Regular.ttf]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: MemoryVerse shows the family game on this TV when a phone on your Wi-Fi sends it. Nothing leaves your home network.
+        NSBonjourServices: [_mvtv._tcp, _mvtv._udp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse
+        TARGETED_DEVICE_FAMILY: "3"
+        GENERATE_INFOPLIST_FILE: NO
 schemes:
   MemoryVerse:
     build:
       targets:
         MemoryVerse: all
+    run:
+      config: Debug
+  MemoryVerseTV:
+    build:
+      targets:
+        MemoryVerseTV: all
     run:
       config: Debug

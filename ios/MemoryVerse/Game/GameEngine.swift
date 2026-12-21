@@ -486,6 +486,16 @@ final class GameEngine: ObservableObject {
     }
 
     func face(_ id: UUID) -> String { players.first { $0.id == id }?.emoji ?? "" }
+    /// Everything the big screen draws right now, as plain data a TV can receive.
+    var tvState: TVState {
+        TVState(phase: phase == .lobby ? .lobby : (phase == .wrap ? .wrap : .board),
+                between: phase == .between, playing: phase == .play, code: code,
+                players: players.map { TVPlayer(id: $0.id, name: $0.name, label: label($0)) },
+                scores: scores, showsMeter: mode.showsMeter, meter: meter, meterGoal: meterGoal,
+                verseRef: verses.isEmpty ? "" : verse.ref, verseText: verses.isEmpty ? "" : verse.text,
+                showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board)
+    }
+
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }
     private func name(_ id: UUID) -> String { players.first { $0.id == id }.map(label) ?? "" }
 
