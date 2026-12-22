@@ -70,14 +70,15 @@ final class GameNet: NSObject, ObservableObject {
         stop(); make(name: name); self.code = code; role = .host
         let ad = MCNearbyServiceAdvertiser(peer: me, discoveryInfo: ["name": name], serviceType: Self.service)
         ad.delegate = self; ad.startAdvertisingPeer(); advertiser = ad
-        watcher = engine.$screens.sink { [weak self] all in self?.push(all) }
+        watcher = engine.$screens.sink { [weak self, weak engine] all in self?.push(all, standings: engine?.standingLines() ?? []) }
     }
 
-    private func push(_ all: [UUID: PlayerScreen]) {
+    private func push(_ all: [UUID: PlayerScreen], standings: [String] = []) {
         guard role == .host, let s = session else { return }
         for peer in s.connectedPeers {
             let mine = (phones[peer.displayName] ?? []).map(\.id)
-            let slice = all.filter { mine.contains($0.key) }
+            var slice = all.filter { mine.contains($0.key) }
+            if !standings.isEmpty { for k in slice.keys { slice[k]?.standings = standings } }
             if !slice.isEmpty { send(.screens(slice), to: [peer]) }
         }
     }

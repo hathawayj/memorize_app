@@ -98,6 +98,7 @@ final class GameEngine: ObservableObject {
     var fkVotes: [UUID: UUID] = [:]
     var fkChoices: [String] = []
     var fkCaught = false
+    var arkGhost: [UUID: Int] = [:]
     var autoToken = UUID()
     @Published var showRules: Bool = UserDefaults.standard.object(forKey: "mv.game.rules") as? Bool ?? true
     @Published var autoAdvance: Bool = UserDefaults.standard.bool(forKey: "mv.game.auto")
@@ -222,6 +223,13 @@ final class GameEngine: ObservableObject {
         }
         if let g = current, g != .discuss, showRules, hosting, roundsFor(g) > 0 { presentRules(g); return }
         nextRound()
+    }
+
+    /// The top of the scoreboard as short lines, for phones to show while they wait. Empty until someone has points.
+    func standingLines() -> [String] {
+        guard scores.values.contains(where: { $0 > 0 }) else { return [] }
+        let sorted = players.sorted { (scores[$0.id] ?? 0) > (scores[$1.id] ?? 0) }
+        return sorted.prefix(5).enumerated().map { "\($0.offset + 1). \(label($0.element))  \(scores[$0.element.id] ?? 0)" }
     }
 
     func rank(_ l: ReadingLevel) -> Int { l == .listener ? 0 : l == .learning ? 1 : 2 }
@@ -914,7 +922,7 @@ final class GameEngine: ObservableObject {
                 }
                 screens[q.id] = s
             } else if lwOut.contains(q.id) {
-                screens[q.id] = PlayerScreen(mode: .info, title: "You're out", prompt: "Cheer on the others with reactions.", score: scores[q.id])
+                screens[q.id] = PlayerScreen(mode: .info, title: "You're out", prompt: "Can you still think of the next word? Say it quietly, then cheer on the others with reactions.", passage: "… \(prev) ____", score: scores[q.id])
             } else {
                 screens[q.id] = PlayerScreen(mode: .info, title: "Watch", prompt: "\(p.name) is up. Get ready, you're next.")
             }

@@ -169,6 +169,8 @@ struct PlayerScreen: Codable, Equatable {
     var action: String?
     /// Seconds this screen is open for, when it is timed (Draw the Verse).
     var limit: Int?
+    /// Who is ahead, for the phone to show while it waits. Filled in when the screen is sent.
+    var standings: [String]?
 }
 
 struct Memento: Codable, Identifiable, Hashable {

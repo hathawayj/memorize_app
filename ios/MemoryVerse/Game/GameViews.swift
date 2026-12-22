@@ -32,6 +32,12 @@ struct PlayerScreenView: View {
             }
             if let f = screen.feedback { Text(f).font(.system(size: 18 * k)).foregroundStyle(Theme.ink2).fixedSize(horizontal: false, vertical: true) }
             controls
+            if let st = screen.standings, !st.isEmpty, screen.mode == .wait || screen.mode == .info {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Standings").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2).textCase(.uppercase)
+                    ForEach(st, id: \.self) { Text($0).font(.system(size: 16 * k)).foregroundStyle(Theme.ink) }
+                }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+            }
             if !screen.speak.isEmpty && screen.mode != .wait {
                 Button { speaker.speaking ? speaker.stop() : speaker.speak(screen.speak) } label: {
                     Label(speaker.speaking ? "Stop" : "Read to me", systemImage: speaker.speaking ? "speaker.slash" : "speaker.wave.2").frame(minHeight: 44)
@@ -516,7 +522,7 @@ struct GameHostView: View {
                         Button { revealedFor = p.id } label: { Text("I'm \(p.name)").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                     }.padding(24).frame(maxWidth: .infinity).background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
                 } else {
-                PlayerScreenView(screen: s, level: p.level, submit: { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { engine.react(p.id, $0) })
+                PlayerScreenView(screen: { var t = s; if !engine.standingLines().isEmpty { t.standings = engine.standingLines() }; return t }(), level: p.level, submit: { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { engine.react(p.id, $0) })
                 }
             }
         }
@@ -677,19 +683,25 @@ struct GameJoinView: View {
 }
 
 
-/// A finger-drawing pad for Draw the Verse. Sends a small PNG when done.
+/// A finger-drawing pad for Draw the Verse. Colors, three brush sizes and an eraser. Sends a small PNG when done.
 struct DrawingPad: View {
     var limit: Int? = nil
     let done: (Data) -> Void
-    @State private var strokes: [[CGPoint]] = []
+    struct Stroke { var points: [CGPoint]; var color: Color; var ui: UIColor; var width: CGFloat }
+    @State private var strokes: [Stroke] = []
     @State private var started = Date()
     @State private var sent = false
     @State private var size = CGSize(width: 320, height: 240)
+    @State private var tool = 0
+    @State private var width: CGFloat = 5
+    private static let inks: [(Color, UIColor)] = [(.black, .black), (Color(red: 0.8, green: 0.15, blue: 0.15), UIColor(red: 0.8, green: 0.15, blue: 0.15, alpha: 1)),
+        (Color(red: 0.15, green: 0.35, blue: 0.8), UIColor(red: 0.15, green: 0.35, blue: 0.8, alpha: 1)), (Color(red: 0.15, green: 0.6, blue: 0.25), UIColor(red: 0.15, green: 0.6, blue: 0.25, alpha: 1)),
+        (Color(red: 0.55, green: 0.35, blue: 0.15), UIColor(red: 0.55, green: 0.35, blue: 0.15, alpha: 1)), (.white, .white)]
 
     private func finish() { guard !sent, !strokes.isEmpty else { return }; sent = true; done(png()) }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             if let limit {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let left = max(0, limit - Int(Date().timeIntervalSince(started)))
@@ -698,11 +710,11 @@ struct DrawingPad: View {
                 }
             }
             Canvas { ctx, _ in
-                for s in strokes where !s.isEmpty {
-                    var path = Path(); path.move(to: s[0])
-                    if s.count == 1 { path.addLine(to: CGPoint(x: s[0].x + 0.1, y: s[0].y)) }
-                    for pt in s.dropFirst() { path.addLine(to: pt) }
-                    ctx.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                for s in strokes where !s.points.isEmpty {
+                    var path = Path(); path.move(to: s.points[0])
+                    if s.points.count == 1 { path.addLine(to: CGPoint(x: s.points[0].x + 0.1, y: s.points[0].y)) }
+                    for pt in s.points.dropFirst() { path.addLine(to: pt) }
+                    ctx.stroke(path, with: .color(s.color), style: StrokeStyle(lineWidth: s.width, lineCap: .round, lineJoin: .round))
                 }
             }
             .frame(maxWidth: .infinity).aspectRatio(4.0 / 3.0, contentMode: .fit)
@@ -711,12 +723,33 @@ struct DrawingPad: View {
             .background(GeometryReader { g in Color.clear.onAppear { size = g.size }.onChange(of: g.size) { _, n in size = n } })
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
-                    if v.translation == .zero { strokes.append([v.location]) } else if !strokes.isEmpty { strokes[strokes.count - 1].append(v.location) }
+                    if v.translation == .zero {
+                        let ink = Self.inks[tool]
+                        strokes.append(Stroke(points: [v.location], color: ink.0, ui: ink.1, width: tool == 5 ? width * 3 : width))
+                    } else if !strokes.isEmpty { strokes[strokes.count - 1].points.append(v.location) }
                 })
-            HStack {
+            HStack(spacing: 10) {
+                ForEach(Array(Self.inks.enumerated()), id: \.offset) { i, ink in
+                    Button { tool = i } label: {
+                        ZStack {
+                            Circle().fill(ink.0).frame(width: 30, height: 30).overlay(Circle().stroke(Theme.line, lineWidth: 1))
+                            if i == 5 { Image(systemName: "eraser.fill").font(.caption).foregroundStyle(.black) }
+                            if tool == i { Circle().stroke(Theme.accent, lineWidth: 3).frame(width: 38, height: 38) }
+                        }.frame(width: 44, height: 44)
+                    }.buttonStyle(.plain).accessibilityLabel(i == 5 ? "Eraser" : "Color \(i + 1)")
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                ForEach([3.0, 6.0, 12.0], id: \.self) { w in
+                    Button { width = w } label: {
+                        Circle().fill(Theme.ink).frame(width: 6 + w, height: 6 + w).frame(width: 44, height: 44)
+                            .background(width == w ? Theme.accent.opacity(0.25) : .clear, in: Circle())
+                    }.buttonStyle(.plain).accessibilityLabel("Brush size \(Int(w))")
+                }
+                Spacer()
                 Button("Undo") { if !strokes.isEmpty { strokes.removeLast() } }.buttonStyle(.bordered).disabled(strokes.isEmpty)
                 Button("Clear") { strokes = [] }.buttonStyle(.bordered).disabled(strokes.isEmpty)
-                Spacer()
                 Button("Done") { finish() }.buttonStyle(.borderedProminent).tint(Theme.accent).disabled(strokes.isEmpty)
             }.frame(minHeight: 44)
         }
@@ -734,18 +767,18 @@ struct DrawingPad: View {
         let img = UIGraphicsImageRenderer(size: target).image { c in
             UIColor.white.setFill(); c.fill(CGRect(origin: .zero, size: target))
             let cg = c.cgContext
-            cg.setStrokeColor(UIColor.black.cgColor); cg.setLineWidth(5 * k); cg.setLineCap(.round); cg.setLineJoin(.round)
-            for s in strokes where !s.isEmpty {
-                cg.beginPath(); cg.move(to: CGPoint(x: s[0].x * k, y: s[0].y * k))
-                if s.count == 1 { cg.addLine(to: CGPoint(x: s[0].x * k + 0.1, y: s[0].y * k)) }
-                for pt in s.dropFirst() { cg.addLine(to: CGPoint(x: pt.x * k, y: pt.y * k)) }
+            cg.setLineCap(.round); cg.setLineJoin(.round)
+            for s in strokes where !s.points.isEmpty {
+                cg.setStrokeColor(s.ui.cgColor); cg.setLineWidth(s.width * k)
+                cg.beginPath(); cg.move(to: CGPoint(x: s.points[0].x * k, y: s.points[0].y * k))
+                if s.points.count == 1 { cg.addLine(to: CGPoint(x: s.points[0].x * k + 0.1, y: s.points[0].y * k)) }
+                for pt in s.points.dropFirst() { cg.addLine(to: CGPoint(x: pt.x * k, y: pt.y * k)) }
                 cg.strokePath()
             }
         }
         return img.pngData() ?? Data()
     }
 }
-
 
 /// The rules and a picture of a game, from the setup list.
 struct GameInfoSheet: View {

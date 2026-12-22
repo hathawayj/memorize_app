@@ -7,7 +7,7 @@ import Foundation
 extension GameEngine {
     // MARK: Content
 
-    static let archaicBank: [(word: String, ref: String, meaning: String)] = [
+    static let archaicBase: [(word: String, ref: String, meaning: String)] = [
         ("meet", "Matthew 3:8", "fitting, proper"), ("quick", "2 Timothy 4:1", "living, alive"), ("suffer", "Matthew 19:14", "allow, let"),
         ("prevent", "1 Thessalonians 4:15", "go before, come before"), ("conversation", "Philippians 1:27", "the way you live"), ("charity", "1 Corinthians 13:1", "love"),
         ("peculiar", "1 Peter 2:9", "treasured, belonging to God"), ("halt", "Matthew 18:8", "lame, unable to walk well"), ("wist", "Mark 9:6", "knew"),
@@ -18,7 +18,7 @@ extension GameEngine {
         ("firmament", "Genesis 1:6", "the sky, the expanse above"), ("wherefore", "Matthew 14:31", "why"), ("begat", "Matthew 1:2", "was the father of"), ("wot", "Genesis 39:8", "knows"),
         ("ambassage", "Luke 14:32", "a group sent to ask for peace"), ("bowels", "Philippians 1:8", "tender feelings, compassion")]
 
-    static let factBank: [(q: String, a: String, ref: String)] = [
+    static let factBase: [(q: String, a: String, ref: String)] = [
         ("Noah's ark came to rest on the mountains of ____.", "Ararat", "Genesis 8:4"), ("The first man to be killed in the Bible was ____.", "Abel", "Genesis 4:8"),
         ("David defeated Goliath with a stone and a ____.", "sling", "1 Samuel 17:50"), ("Jesus turned water into wine at a wedding in ____.", "Cana", "John 2:1"),
         ("Daniel was thrown into a den of ____.", "lions", "Daniel 6:16"), ("Moses' brother and spokesman was ____.", "Aaron", "Exodus 4:14"),
@@ -33,16 +33,62 @@ extension GameEngine {
         ("King Benjamin spoke to his people from a ____.", "tower", "Mosiah 2:7"), ("Moroni invites us to ask God in the name of ____.", "Christ", "Moroni 10:4"),
         ("Peter began to sink when he walked on the ____.", "water", "Matthew 14:30")]
 
-    static let quipBank = [
+    static let quipBase = [
         "What Noah said when the animals started arguing on the ark", "A text message Jonah sent from inside the fish", "What should be on David's resume after Goliath",
         "A five-star review of Daniel's night in the lions' den", "The first thing the burning bush said to Moses", "A new theme-park ride based on the Tower of Babel",
         "What Balaam's donkey would post online", "Instructions for building an ark, written by a toddler", "A headline in the Galilee Gazette about the loaves and fishes",
         "What Zacchaeus shouted from the tree", "The weather report for the Red Sea that morning", "What Samson's hairdresser said first",
         "A bad name for a sheep in Psalm 23", "What the walls of Jericho said right before they fell", "The title of Elijah's autobiography", "A good slogan for the armor of God"]
 
-    static let slideBank = [
+    static let slideBase = [
         "A very confused sheep", "Grandma's kitchen", "A mountain at sunrise", "Your first bike", "A lighthouse in a storm", "A surprise party", "Lost car keys",
         "A rainy day at the lake", "A giant pizza", "The last day of school", "A tiny boat", "A friendly dragon", "A snowman in July"]
+
+    static let archaicMore: [(word: String, ref: String, meaning: String)] = [
+        ("ensample", "Philippians 3:17", "an example to follow"), ("bewray", "Matthew 26:73", "give away, reveal"), ("wax", "Luke 2:40", "grow, become"),
+        ("ado", "Mark 5:39", "fuss, commotion"), ("divers", "Mark 8:3", "several, various"), ("publican", "Matthew 9:10", "a tax collector"), ("scrip", "Matthew 10:10", "a traveler's bag"),
+        ("laden", "Matthew 11:28", "loaded down, burdened"), ("chode", "Genesis 31:36", "argued, quarreled"), ("kine", "Genesis 41:2", "cows"), ("sod", "Genesis 25:29", "boiled"),
+        ("pottage", "Genesis 25:29", "a thick stew"), ("lucre", "1 Timothy 3:3", "money, gain"), ("wherewithal", "Matthew 6:31", "with what"), ("damsel", "Mark 5:41", "a young girl"),
+        ("wroth", "Genesis 4:5", "angry"), ("sojourn", "Genesis 12:10", "stay for a while"), ("tidings", "Luke 2:10", "news"), ("alway", "Matthew 28:20", "always"),
+        ("ere", "John 4:49", "before"), ("peradventure", "Genesis 18:24", "perhaps"), ("whence", "John 3:8", "from where"), ("straightway", "Matthew 4:20", "right away"),
+        ("nigh", "Psalm 34:18", "near"), ("descry", "Judges 1:23", "spy out"), ("sundry", "Hebrews 1:1", "various"), ("haply", "Acts 17:27", "perhaps"),
+        ("reprobate", "Romans 1:28", "rejected, unfit"), ("concupiscence", "Romans 7:8", "strong desire, lust"), ("reins", "Psalm 7:9", "the inner feelings, the kidneys"),
+        ("habergeon", "Nehemiah 4:16", "a coat of armor"), ("turtle", "Song of Solomon 2:12", "a turtledove"), ("bolled", "Exodus 9:31", "formed seed pods")]
+
+    static let factMore: [(q: String, a: String, ref: String)] = [
+        ("Adam and Eve lived in the garden of ____.", "Eden", "Genesis 2:8"), ("Cain killed his brother Abel in a ____.", "field", "Genesis 4:8"),
+        ("Noah sent out a raven and then a ____ to find dry land.", "dove", "Genesis 8:8"), ("God promised Abraham descendants like the ____ of heaven.", "stars", "Genesis 15:5"),
+        ("Jacob dreamed of a ladder that reached to ____.", "heaven", "Genesis 28:12"), ("Baby Moses was hidden in an ark of ____.", "bulrushes", "Exodus 2:3"),
+        ("Moses saw a bush that burned but was not ____.", "consumed", "Exodus 3:2"), ("God gave Moses the commandments on Mount ____.", "Sinai", "Exodus 19:20"),
+        ("Ruth said to Naomi, “Whither thou goest, I will ____.”", "go", "Ruth 1:16"), ("Samuel heard the Lord calling at night in the ____.", "temple", "1 Samuel 3:3"),
+        ("David soothed King Saul by playing the ____.", "harp", "1 Samuel 16:23"), ("Solomon asked God for an ____ to judge the people.", "understanding heart", "1 Kings 3:9"),
+        ("Elijah went up to heaven in a chariot of ____.", "fire", "2 Kings 2:11"), ("Shadrach, Meshach and Abednego were thrown into a fiery ____.", "furnace", "Daniel 3:20"),
+        ("Jesus was born in ____.", "Bethlehem", "Matthew 2:1"), ("The wise men brought gold, frankincense and ____.", "myrrh", "Matthew 2:11"),
+        ("Jesus said, “Follow me, and I will make you fishers of ____.”", "men", "Matthew 4:19"), ("The wise man built his house upon a ____.", "rock", "Matthew 7:24"),
+        ("Jesus said to the wind and sea, “Peace, be ____.”", "still", "Mark 4:39"), ("The Good Samaritan took the hurt man to an ____.", "inn", "Luke 10:34"),
+        ("The prodigal son was sent to feed ____.", "swine", "Luke 15:15"), ("Jesus raised his friend ____ from the dead.", "Lazarus", "John 11:43"),
+        ("Jesus said, “I am the way, the truth, and the ____.”", "life", "John 14:6"), ("At the Last Supper Jesus washed his disciples' ____.", "feet", "John 13:5"),
+        ("Before Peter denied Jesus the third time, the ____ crowed.", "cock", "Matthew 26:74"), ("Paul and Silas sang praises in ____.", "prison", "Acts 16:25"),
+        ("“And now abideth faith, hope, charity, these three; but the greatest of these is ____.”", "charity", "1 Corinthians 13:13"), ("The fruit of the Spirit is love, joy, ____.", "peace", "Galatians 5:22"),
+        ("Lehi dreamed of a tree whose fruit was most ____.", "sweet", "1 Nephi 8:11"), ("The Lord prepared a compass called the ____.", "Liahona", "1 Nephi 16:10"),
+        ("Ammon defended King Lamoni's ____.", "flocks", "Alma 17:27"), ("The sons of Helaman were called stripling ____.", "warriors", "Alma 53:20"),
+        ("“By small and simple things are great things brought to ____.”", "pass", "Alma 37:6"), ("Captain Moroni raised a title of ____.", "liberty", "Alma 46:12"),
+        ("“Men are, that they might have ____.”", "joy", "2 Nephi 2:25"), ("When ye are in the service of your fellow beings ye are only in the service of your ____.", "God", "Mosiah 2:17")]
+
+    static let quipMore = [
+        "What the fish said after swallowing Jonah", "A terrible name for a camel in the Nativity", "The Ten Commandments, rewritten for a sleepover", "What Goliath's mom said when David came home",
+        "A reality show starring the twelve tribes", "Moses' packing list for the wilderness", "What the donkey thought while carrying Mary", "A GPS voice guiding the Israelites",
+        "What Noah's family group chat looked like on day 40", "A cooking show about manna", "Elijah's review of the ravens' catering", "What Peter texted after walking on water",
+        "A tourism poster for the Promised Land", "The Tower of Babel's group chat", "Samson's secret hair product", "What the lost sheep said when it was found",
+        "A bumper sticker on the ark", "A superhero version of David", "A very polite plague of frogs", "What Zacchaeus put in his tree house"]
+
+    static let slideMore = ["A llama in a raincoat", "Cereal for dinner", "An astronaut on a bike", "Your favorite blanket", "A snowy campfire", "A very tall giraffe", "A tiny house on a hill",
+        "Fireworks over the lake", "A sleepy kitten", "A pirate ship in the bathtub", "A floating balloon", "A big birthday cake", "A rainy window"]
+
+    static var archaicBank: [(word: String, ref: String, meaning: String)] { archaicBase + archaicMore }
+    static var factBank: [(q: String, a: String, ref: String)] { factBase + factMore }
+    static var quipBank: [String] { quipBase + quipMore }
+    static var slideBank: [String] { slideBase + slideMore }
 
     static let popularRefs = ["John 3:16", "Psalms 23:1", "Genesis 1:1", "Proverbs 3:5", "Matthew 5:16", "Romans 8:28", "Isaiah 40:31", "Alma 32:21", "Moroni 10:4", "1 Nephi 3:7",
                               "Philippians 4:13", "Joshua 1:9", "James 1:5", "Matthew 6:33", "Mosiah 2:17"]
@@ -387,7 +433,7 @@ extension GameEngine {
             if let w = alive.first { scores[w.id, default: 0] += 15 }
             finishGame(); return
         }
-        arkGiven = [:]
+        arkGiven = [:]; arkGhost = [:]
         let v = setVerse(round - 1)
         let w = words(v.text)
         board.reference = ""
@@ -397,7 +443,7 @@ extension GameEngine {
             arkAnswer = arkChoices.firstIndex(of: v.ref) ?? 0
             board.words = w.map { TVWord(text: $0) }
             board.headline = "Where is this verse from?"
-            for p in players { screens[p.id] = (arkLives[p.id] ?? 0) > 0 ? PlayerScreen(mode: .choose, title: "Stay aboard", prompt: "Where is this verse from?", passage: v.text, choices: arkChoices, speak: v.text) : arkOutScreen(p) }
+            for p in players { screens[p.id] = arkScreen(p, PlayerScreen(mode: .choose, title: "Stay aboard", prompt: "Where is this verse from?", passage: v.text, choices: arkChoices, speak: v.text)) }
         } else {
             guard let unit = blankUnit(w, excluding: [], allowPair: false), let t = unit.first else { finishGame(); return }
             let tgt = core(w[t])
@@ -406,15 +452,26 @@ extension GameEngine {
             board.words = w.enumerated().map { TVWord(text: $0.element, state: $0.offset == t ? .glow : .shown) }
             board.headline = "What is the missing word?"
             let text = w.enumerated().map { $0.offset == t ? "[ ____ ]" : $0.element }.joined(separator: " ")
-            for p in players { screens[p.id] = (arkLives[p.id] ?? 0) > 0 ? PlayerScreen(mode: .choose, title: "Stay aboard", prompt: "Tap the missing word.", passage: text, choices: arkChoices) : arkOutScreen(p) }
+            for p in players { screens[p.id] = arkScreen(p, PlayerScreen(mode: .choose, title: "Stay aboard", prompt: "Tap the missing word.", passage: text, choices: arkChoices)) }
         }
         board.detail = "\(alive.count) aboard"
         arkRows()
     }
 
+    /// Someone swept away still plays along, just for fun: a right answer is worth a few points but no lives.
+    func arkScreen(_ p: Player, _ s: PlayerScreen) -> PlayerScreen {
+        guard (arkLives[p.id] ?? 0) <= 0 else { return s }
+        var t = s; t.title = "Swept away · for fun"; t.prompt = "No lives left, but play along for +3. " + s.prompt; return t
+    }
+
     func arkOutScreen(_ p: Player) -> PlayerScreen { PlayerScreen(mode: .info, title: "Swept away", prompt: "The flood got you. Cheer on the others with reactions.", score: scores[p.id]) }
 
     func submitArk(_ a: Answer) {
+        if !responders.contains(a.player), roundOpen, arkGhost[a.player] == nil, let i = a.index, arkChoices.indices.contains(i) {
+            arkGhost[a.player] = i
+            screens[a.player] = waitScreen("Locked in", "Just for fun. The answer is coming.")
+            return
+        }
         guard responders.contains(a.player), arkGiven[a.player] == nil, let i = a.index, arkChoices.indices.contains(i) else { return }
         arkGiven[a.player] = i; board.answered.insert(a.player)
         screens[a.player] = waitScreen("Locked in", "Waiting for the others.")
@@ -422,6 +479,10 @@ extension GameEngine {
     }
 
     func revealArk() {
+        for (id, i) in arkGhost where arkChoices.indices.contains(i) && i == arkAnswer { scores[id, default: 0] += 3 }
+        for p in players where !responders.contains(p.id) {
+            screens[p.id] = PlayerScreen(mode: .wait, title: arkGhost[p.id] == arkAnswer && arkGhost[p.id] != nil ? "+3" : "Look at the TV", prompt: "Just for fun.", score: scores[p.id])
+        }
         for id in responders {
             guard let p = players.first(where: { $0.id == id }) else { continue }
             let ok = arkGiven[id] == arkAnswer
