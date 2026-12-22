@@ -98,6 +98,9 @@ final class GameEngine: ObservableObject {
     var fkVotes: [UUID: UUID] = [:]
     var fkChoices: [String] = []
     var fkCaught = false
+    var autoToken = UUID()
+    @Published var showRules: Bool = UserDefaults.standard.object(forKey: "mv.game.rules") as? Bool ?? true
+    @Published var autoAdvance: Bool = UserDefaults.standard.bool(forKey: "mv.game.auto")
     var fkGuessed: Bool?
     var bankUsed: [String: Set<Int>] = [:]
     var drawings: [UUID: Data] = [:]
@@ -161,8 +164,39 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    /// Another round with the same people, verses and games.
+    func playAgain() {
+        guard phase == .wrap else { return }
+        verses.shuffle()
+        start()
+    }
+
+    /// Moves on by itself after a pause, when the host turned that on.
+    func scheduleAuto(_ seconds: Double) {
+        autoToken = UUID()
+        guard autoAdvance, hosting else { return }
+        let t = autoToken
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard let self, self.autoToken == t, self.autoAdvance else { return }
+            if (self.phase == .play && !self.roundOpen) || self.phase == .between { self.next() }
+        }
+    }
+
+    /// Before a game's first round: what it is and how it works, on every phone and the TV.
+    func presentRules(_ g: GameKind) {
+        phase = .play; roundOpen = false; round = 0
+        board = TVBoard(kicker: g.category.title, reference: "", headline: g.title, detail: g.facts)
+        board.rows = g.rules.enumerated().map { TVRow(label: "\($0.offset + 1). \($0.element)") }
+        for p in players {
+            screens[p.id] = PlayerScreen(mode: .info, title: g.title, prompt: g.rules.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"), feedback: g.facts)
+        }
+        scheduleAuto(18)
+    }
+
     /// The host's "Next".
     func next() {
+        autoToken = UUID()
         switch phase {
         case .lobby: start()
         case .read: advanceGame()
@@ -186,6 +220,7 @@ final class GameEngine: ObservableObject {
             let order = players.shuffled(), teams = players.count >= 4 ? 2 : 1
             team = [:]; for (i, p) in order.enumerated() { team[p.id] = i % teams }
         }
+        if let g = current, g != .discuss, showRules, hosting, roundsFor(g) > 0 { presentRules(g); return }
         nextRound()
     }
 
@@ -248,6 +283,7 @@ final class GameEngine: ObservableObject {
             phase = .between
             board = TVBoard(kicker: "\(g.title) done", reference: verse.ref, headline: "Scores", detail: "")
             for p in players { screens[p.id] = PlayerScreen(mode: .info, title: "Round over", prompt: "Look at the TV.", score: scores[p.id] ?? 0) }
+            scheduleAuto(10)
         } else { advanceGame() }
     }
 
@@ -380,6 +416,7 @@ final class GameEngine: ObservableObject {
             }
         }
         GameSounds.play(.reveal)
+        if current != .chain { scheduleAuto(9) }
         if !(current?.isParty ?? false) { for p in players where answers[p.id] == nil && responders.contains(p.id) {
             screens[p.id] = PlayerScreen(mode: .wait, title: "Time", prompt: "The answer is on the TV.", feedback: current.map { "It was: \(answerText(for: $0))" })
         } }
@@ -580,7 +617,7 @@ final class GameEngine: ObservableObject {
         switch phase {
         case .read: return "Begin"
         case .play:
-            guard roundOpen else { return "Next" }
+            guard roundOpen else { return round == 0 ? "Start the game" : "Next" }
             switch current {
             case .fakeVerse, .remix, .quip, .archaic, .fakeFact: return stage == .write ? "Show the choices" : "Reveal"
             case .findFaker, .drawVerse, .talk: return "Skip ahead"

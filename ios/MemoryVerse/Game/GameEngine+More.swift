@@ -235,7 +235,7 @@ extension GameEngine {
         board.deadline = Date().addingTimeInterval(90)
         let token = roundToken
         for p in players {
-            screens[p.id] = PlayerScreen(mode: .draw, title: "Draw the Verse", prompt: "Draw this verse so the others can tell which one it is. No letters or numbers.", passage: drawAssign[p.id]?.text, action: "Done")
+            screens[p.id] = PlayerScreen(mode: .draw, title: "Draw the Verse", prompt: "Draw this verse so the others can tell which one it is. No letters or numbers.", passage: drawAssign[p.id]?.text, action: "Done", limit: 90)
         }
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 90_000_000_000)

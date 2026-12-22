@@ -57,6 +57,8 @@
 	<array>
 		<string>_mvgame._tcp</string>
 		<string>_mvgame._udp</string>
+		<string>_mvtv._tcp</string>
+		<string>_mvtv._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>MemoryVerse finds the family game on your Wi-Fi so phones can join each other. Nothing leaves your home network.</string>

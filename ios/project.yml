@@ -36,7 +36,7 @@ targets:
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification]
         NSLocalNetworkUsageDescription: MemoryVerse finds the family game on your Wi-Fi so phones can join each other. Nothing leaves your home network.
-        NSBonjourServices: [_mvgame._tcp, _mvgame._udp]
+        NSBonjourServices: [_mvgame._tcp, _mvgame._udp, _mvtv._tcp, _mvtv._udp]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         LSSupportsOpeningDocumentsInPlace: false

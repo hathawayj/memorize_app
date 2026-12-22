@@ -30,7 +30,7 @@ struct FamilyView: View {
         .sheet(isPresented: $showStats, onDismiss: { nights = GameHistory.load().count }) { GameStatsView() }
         .onAppear {
             mementos = MementoShelf.load()
-            if ProcessInfo.processInfo.arguments.contains("-gameDemo") { model.gameHostOpen = true }
+            if ProcessInfo.processInfo.arguments.contains("-gameDemo") || ProcessInfo.processInfo.arguments.contains("-gameSetup") { model.gameHostOpen = true }
             if ProcessInfo.processInfo.arguments.contains("-showStats") { showStats = true }
         }
         .sheet(item: $selected) { SharedDetailView(share: $0) }

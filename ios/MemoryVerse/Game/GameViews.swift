@@ -59,7 +59,7 @@ struct PlayerScreenView: View {
     @ViewBuilder private var controls: some View {
         switch screen.mode {
         case .draw:
-            DrawingPad { png in submit(nil, nil, png.base64EncodedString(), nil) }
+            DrawingPad(limit: screen.limit) { png in submit(nil, nil, png.base64EncodedString(), nil) }
         case .choose, .say:
             VStack(spacing: 10) {
                 ForEach(Array(screen.choices.enumerated()), id: \.offset) { i, c in
@@ -180,6 +180,10 @@ struct GameHostView: View {
     @State private var showTV = false
     @State private var note = ""
     @State private var leaving = false
+    @State private var confirmEnd = false
+    @State private var infoGame: GameKind?
+    @State private var openCats: Set<String> = []
+    @State private var revealedFor: UUID?
 
     var body: some View {
         NavigationStack {
@@ -197,8 +201,15 @@ struct GameHostView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The TV keeps showing the game. A banner at the top brings you back.") }
             .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine, controls: engine.phase != .lobby) }
-            .onChange(of: picked) { _, _ in publishMenu() }
-            .onChange(of: plan) { _, new in engine.plan = GameKind.allCases.filter { new.contains($0) }; engine.lobbyNote = "" }
+            .confirmationDialog("End the game?", isPresented: $confirmEnd, titleVisibility: .visible) {
+                Button("End the game", role: .destructive) { engine.end() }
+                Button("Keep playing", role: .cancel) {}
+            } message: { Text("Scores so far are not kept.") }
+            .sheet(item: $infoGame) { GameInfoSheet(game: $0) }
+            .safeAreaInset(edge: .bottom) { if engine.phase == .lobby { startBar } }
+            .onChange(of: picked) { _, new in publishMenu(); UserDefaults.standard.set(Array(new), forKey: "mv.game.picked") }
+            .onChange(of: local) { _, new in if let d = try? JSONEncoder().encode(new) { UserDefaults.standard.set(d, forKey: "mv.game.local") } }
+            .onChange(of: plan) { _, new in engine.plan = GameKind.allCases.filter { new.contains($0) }; engine.lobbyNote = ""; UserDefaults.standard.set(new.map(\.rawValue), forKey: "mv.game.plan") }
             .onChange(of: engine.phase) { old, new in
                 // Mirroring copies this phone's screen, so once the game starts the big board takes over this screen.
                 if old == .lobby, new != .lobby, tv.state == .mirroring { showTV = true }
@@ -217,6 +228,14 @@ struct GameHostView: View {
             net.onAnswer = { engine.submit($0) }
             net.onReact = { engine.react($0, $1) }
             return
+        }
+        if let saved = UserDefaults.standard.stringArray(forKey: "mv.game.plan") {
+            let kinds = Set(saved.compactMap(GameKind.init(rawValue:)))
+            if !kinds.isEmpty { plan = kinds }
+        }
+        if let d = UserDefaults.standard.data(forKey: "mv.game.local"), let saved = try? JSONDecoder().decode([Player].self, from: d), !saved.isEmpty { local = saved.map { var p = $0; p.peer = nil; return p } }
+        if let ids = UserDefaults.standard.stringArray(forKey: "mv.game.picked") {
+            let own = Set(model.cards.map(\.id)); picked = Set(ids).intersection(own)
         }
         TVCast.shared.start()
         TVCast.shared.onToggle = { id in
@@ -299,8 +318,39 @@ struct GameHostView: View {
 
     // Setup
 
+    private var chosenVerses: Int { pool.filter { picked.contains($0.id) }.count }
+
+    /// Why a game can't be played right now, and whether that stops it being picked.
+    private func reason(_ g: GameKind) -> (text: String, blocks: Bool)? {
+        if g == .bracket, chosenVerses < 2 { return ("Needs 2 or more verses picked.", true) }
+        if g.minPlayers > engine.players.count { return ("Needs \(g.minPlayers)+ players. It will be skipped for now.", false) }
+        return nil
+    }
+
+    private func preset(_ kinds: [GameKind]) { plan = Set(kinds) }
+
+    private func surprise() {
+        let n = max(1, engine.players.count)
+        var out: [GameKind] = []
+        for c in GameCategory.allCases {
+            let ok = GameKind.allCases.filter { $0.category == c && $0.minPlayers <= n && !($0 == .bracket && chosenVerses < 2) && $0 != .discuss }
+            if let g = ok.randomElement() { out.append(g) }
+        }
+        plan = Set(out)
+    }
+
+    private var startBar: some View {
+        VStack(spacing: 6) {
+            if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Theme.band) }
+            Button { startGame() } label: { Text("Start  ·  \(plan.count) \(plan.count == 1 ? "game" : "games")").font(.headline).frame(maxWidth: .infinity, minHeight: 52) }
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 10).background(.regularMaterial)
+    }
+
     private var setup: some View {
         VStack(alignment: .leading, spacing: 18) {
+            section("Big screen") { appleTV }
             section("Verses") {
                 if model.cards.isEmpty { Text("Add a verse in the Library first.").foregroundStyle(Theme.ink2) }
                 ForEach(pool, id: \.id) { c in
@@ -324,45 +374,60 @@ struct GameHostView: View {
             }
             section("Games") {
                 Menu {
-                    Button("Party night: Fake Verse, Duel, Last Word, Say It Your Way") { plan = [.fakeVerse, .duel, .lastWord, .remix] }
-                    Button("Teams: Cover Me, Chain, Where Is It?") { plan = [.coverMe, .chain, .whereIsIt] }
-                    Button("Quick: Beat the Clock, Blank Out") { plan = [.beatClock, .blankOut] }
-                    Button("Learning: Blank Out, Scramble, Discuss") { plan = [.blankOut, .scramble, .discuss] }
+                    Button("Quick, about 15 minutes") { preset([.blankOut, .jumble, .whereIsIt, .beatClock]) }
+                    Button("Party night") { preset([.fakeVerse, .quip, .findFaker, .drawVerse, .lastWord]) }
+                    Button("Learning together") { preset([.blankOut, .scramble, .wordScramble, .chain, .discuss]) }
+                    Button("Teams and face-offs") { preset([.coverMe, .duel, .noSay, .talk]) }
+                    Button("Know the words") { preset([.archaic, .fakeFact, .ark, .whereIsIt]) }
+                    Button("Surprise me") { surprise() }
+                    Divider()
+                    Button("Clear all", role: .destructive) { plan = [] }
                 } label: { Label("Quick picks", systemImage: "sparkles").frame(minHeight: 44) }
+                Toggle("How each game works, before it starts", isOn: Binding(get: { engine.showRules }, set: { engine.showRules = $0; UserDefaults.standard.set($0, forKey: "mv.game.rules") }))
+                Toggle("Move on by itself after each answer", isOn: Binding(get: { engine.autoAdvance }, set: { engine.autoAdvance = $0; UserDefaults.standard.set($0, forKey: "mv.game.auto") }))
                 Toggle("Sounds", isOn: Binding(get: { GameSounds.on }, set: { UserDefaults.standard.set($0, forKey: "mv.game.sounds") }))
                 Toggle("Quiet music on the Apple TV", isOn: Binding(get: { engine.musicOn }, set: { engine.musicOn = $0; UserDefaults.standard.set($0, forKey: "mv.game.music") }))
                 ForEach(GameCategory.allCases) { cat in
-                    Text(cat.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).padding(.top, 8)
-                    ForEach(GameKind.allCases.filter { $0.category == cat }) { g in
-                    HStack(alignment: .top, spacing: 10) {
-                        Button { if plan.contains(g) { plan.remove(g) } else { plan.insert(g) } } label: {
-                            Image(systemName: plan.contains(g) ? "checkmark.square.fill" : "square").foregroundStyle(plan.contains(g) ? Theme.accent : Theme.ink2).frame(width: 36, height: 44)
-                        }.accessibilityLabel(g.title)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(g.title).font(.headline).foregroundStyle(Theme.ink)
-                            Text(g.blurb).font(.footnote).foregroundStyle(Theme.ink2)
-                            if g.minPlayers > engine.players.count { Text("Needs \(g.minPlayers)+ players. It will be skipped for now.").font(.caption).foregroundStyle(Theme.band) }
-                            if plan.contains(g), g.scoreModes.count > 1 {
-                                Picker("Scoring", selection: Binding(get: { engine.modes[g] ?? .team }, set: { engine.modes[g] = $0 })) {
-                                    ForEach(g.scoreModes) { Text($0.title).tag($0) }
-                                }.pickerStyle(.segmented)
-                            }
-                        }
-                    }
-                }
+                    let games = GameKind.allCases.filter { $0.category == cat }
+                    let n = games.filter { plan.contains($0) }.count
+                    DisclosureGroup(isExpanded: Binding(get: { openCats.contains(cat.id) }, set: { if $0 { openCats.insert(cat.id) } else { openCats.remove(cat.id) } })) {
+                        ForEach(games) { g in gameRow(g) }
+                    } label: {
+                        HStack { Label(cat.title, systemImage: cat.icon).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Spacer(); Text(n == 0 ? "none" : "\(n) picked").font(.footnote).foregroundStyle(n == 0 ? Theme.ink2 : Theme.accent) }.frame(minHeight: 44)
+                    }.tint(Theme.ink2)
                 }
             }
-            if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Theme.band) }
-            Button { startGame() } label: { Text("Start").font(.headline).frame(maxWidth: .infinity, minHeight: 52) }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
-            tvSection
+            DisclosureGroup("Other ways to show a TV") { otherTV.padding(.top, 8) }.tint(Theme.ink2).foregroundStyle(Theme.ink2)
         }
     }
 
-    private var tvSection: some View {
-        section("Big screen") {
-            appleTV
-            Text("Or use this phone's own connection:").font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.top, 4)
+    private func gameRow(_ g: GameKind) -> some View {
+        let why = reason(g)
+        return HStack(alignment: .top, spacing: 10) {
+            Button { if plan.contains(g) { plan.remove(g) } else { plan.insert(g) } } label: {
+                Image(systemName: plan.contains(g) ? "checkmark.square.fill" : "square").foregroundStyle(plan.contains(g) ? Theme.accent : Theme.ink2).frame(width: 36, height: 44)
+            }.accessibilityLabel(g.title).disabled(why?.blocks ?? false)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(g.title).font(.headline).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button { infoGame = g } label: { Image(systemName: "info.circle").font(.title3).frame(width: 44, height: 44) }.accessibilityLabel("How \(g.title) works")
+                }
+                Text(g.blurb).font(.footnote).foregroundStyle(Theme.ink2)
+                if let why { Text(why.text).font(.caption).foregroundStyle(Theme.band) }
+                if plan.contains(g), g.scoreModes.count > 1 {
+                    Picker("Scoring", selection: Binding(get: { engine.modes[g] ?? .team }, set: { engine.modes[g] = $0 })) {
+                        ForEach(g.scoreModes) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                }
+            }
+        }
+        .opacity(why?.blocks ?? false ? 0.5 : 1)
+    }
+
+    private var otherTV: some View {
+        VStack(alignment: .leading, spacing: 8) {
             switch tv.state {
             case .separate:
                 Label("A TV is connected and has its own screen. It shows the board while this phone stays free: tap Minimize and use any part of the app.", systemImage: "tv.fill").foregroundStyle(Theme.ok)
@@ -428,7 +493,10 @@ struct GameHostView: View {
             }
             HStack(spacing: 10) {
                 Button { engine.next() } label: { Text(nextTitle).font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
-                Button("End") { engine.end() }.buttonStyle(.bordered).frame(minHeight: 50)
+                Button("End") { confirmEnd = true }.buttonStyle(.bordered).frame(minHeight: 50)
+            }
+            if engine.phase == .wrap {
+                Button { engine.playAgain() } label: { Label("Play again with the same group", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.bordered).tint(Theme.accent)
             }
             if engine.phase == .wrap, let m = engine.memento { Label("A memento of \(m.ref) is on the Family shelf.", systemImage: "archivebox").font(.footnote).foregroundStyle(Theme.ink2) }
             let mine = engine.players.filter { $0.peer == nil }
@@ -440,8 +508,25 @@ struct GameHostView: View {
                 }
             }
             if let p = mine.first(where: { $0.id == acting }) ?? mine.first, let s = engine.screens[p.id] {
+                if mine.count > 1, revealedFor != p.id, [.choose, .order, .type, .say, .draw].contains(s.mode) {
+                    VStack(spacing: 14) {
+                        Image(systemName: "hand.point.up.left.fill").font(.largeTitle).foregroundStyle(Theme.accent)
+                        Text("Pass the phone to \(p.name)").font(.title3.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Text("So the others don't see the question.").font(.footnote).foregroundStyle(Theme.ink2)
+                        Button { revealedFor = p.id } label: { Text("I'm \(p.name)").font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+                    }.padding(24).frame(maxWidth: .infinity).background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
+                } else {
                 PlayerScreenView(screen: s, level: p.level, submit: { i, o, t, d in engine.submit(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { engine.react(p.id, $0) })
+                }
             }
+        }
+        .onChange(of: engine.round) { _, _ in revealedFor = nil }
+        .onChange(of: engine.phase) { _, _ in revealedFor = nil }
+        .onChange(of: engine.screens) { _, new in
+            // After one person answers on the shared phone, offer it to the next who still has something to do.
+            let mine = engine.players.filter { $0.peer == nil }
+            guard mine.count > 1, let a = acting, let cur = new[a], cur.mode == .wait || cur.mode == .info else { return }
+            if let nextUp = mine.first(where: { p in p.id != a && (new[p.id]?.mode ?? .wait) != .wait && (new[p.id]?.mode ?? .wait) != .info }) { acting = nextUp.id; revealedFor = nil }
         }
     }
 
@@ -594,12 +679,24 @@ struct GameJoinView: View {
 
 /// A finger-drawing pad for Draw the Verse. Sends a small PNG when done.
 struct DrawingPad: View {
+    var limit: Int? = nil
     let done: (Data) -> Void
     @State private var strokes: [[CGPoint]] = []
+    @State private var started = Date()
+    @State private var sent = false
     @State private var size = CGSize(width: 320, height: 240)
+
+    private func finish() { guard !sent, !strokes.isEmpty else { return }; sent = true; done(png()) }
 
     var body: some View {
         VStack(spacing: 12) {
+            if let limit {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let left = max(0, limit - Int(Date().timeIntervalSince(started)))
+                    Label("\(left)s left", systemImage: "timer").font(.subheadline.weight(.semibold)).foregroundStyle(left <= 10 ? Theme.band : Theme.ink2)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
             Canvas { ctx, _ in
                 for s in strokes where !s.isEmpty {
                     var path = Path(); path.move(to: s[0])
@@ -620,8 +717,14 @@ struct DrawingPad: View {
                 Button("Undo") { if !strokes.isEmpty { strokes.removeLast() } }.buttonStyle(.bordered).disabled(strokes.isEmpty)
                 Button("Clear") { strokes = [] }.buttonStyle(.bordered).disabled(strokes.isEmpty)
                 Spacer()
-                Button("Done") { done(png()) }.buttonStyle(.borderedProminent).tint(Theme.accent).disabled(strokes.isEmpty)
+                Button("Done") { finish() }.buttonStyle(.borderedProminent).tint(Theme.accent).disabled(strokes.isEmpty)
             }.frame(minHeight: 44)
+        }
+        .onAppear { started = Date() }
+        .task {
+            guard let limit else { return }
+            try? await Task.sleep(nanoseconds: UInt64(max(1, limit - 3)) * 1_000_000_000)
+            finish()
         }
     }
 
@@ -640,5 +743,36 @@ struct DrawingPad: View {
             }
         }
         return img.pngData() ?? Data()
+    }
+}
+
+
+/// The rules and a picture of a game, from the setup list.
+struct GameInfoSheet: View {
+    let game: GameKind
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Label(game.title, systemImage: game.icon).font(.title2.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(game.facts).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    ForEach(Array(game.rules.enumerated()), id: \.offset) { i, r in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text("\(i + 1)").font(.headline).foregroundStyle(Theme.accent).frame(width: 22)
+                            Text(r).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Text("How it looks on the TV").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2).textCase(.uppercase).padding(.top, 6)
+                    GameTVView(state: TVPreviews.state(for: game.rawValue), reactions: [])
+                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                }.padding(18)
+            }
+            .background(Theme.bg)
+            .navigationTitle("How it works").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

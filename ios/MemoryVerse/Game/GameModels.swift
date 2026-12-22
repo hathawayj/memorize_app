@@ -167,6 +167,8 @@ struct PlayerScreen: Codable, Equatable {
     var score: Int?
     var placeholder: String?
     var action: String?
+    /// Seconds this screen is open for, when it is timed (Draw the Verse).
+    var limit: Int?
 }
 
 struct Memento: Codable, Identifiable, Hashable {
