@@ -21,6 +21,7 @@ targets:
       - path: MemoryVerse
       - path: Shared
       - path: TVShared
+        excludes: ["Music/**"]
     info:
       path: MemoryVerse/Info.plist
       properties:

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct MemoryVerseTVApp: App {
     @StateObject private var receiver = TVReceiver()
+    private let music = TVMusic()
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -11,6 +12,7 @@ struct MemoryVerseTVApp: App {
             }
             .ignoresSafeArea()
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+                .onChange(of: receiver.state) { _, new in music.update(new) }
                 .preferredColorScheme(.dark)
         }
     }
@@ -78,7 +80,13 @@ extension TVHome {
             ("lastWord", "Last Word Standing", "One word each around the table. Miss it and you're out.", "person.fill.xmark", 2),
             ("beatClock", "Beat the Clock", "Sixty seconds. Fill in as many missing words as you can.", "timer", 1)]
         var s = TVState(phase: .lobby, code: "4821", players: ["🦊 Josh", "🐼 Ava", "🦁 Sam"].map { TVPlayer(id: UUID(), name: $0, label: $0) })
-        s.menu = kinds.enumerated().map { TVGame(id: $1.0, title: $1.1, blurb: $1.2, icon: $1.3, minPlayers: $1.4, picked: [0, 2, 6, 11].contains($0)) }
+        let cat: [String: (String, String)] = ["blankOut": ("Fill the Blanks", "text.badge.minus"), "beatClock": ("Fill the Blanks", "text.badge.minus"), "lastWord": ("Fill the Blanks", "text.badge.minus"),
+            "scramble": ("Put It in Order", "arrow.up.arrow.down"), "wordScramble": ("Put It in Order", "arrow.up.arrow.down"), "whereIsIt": ("Know Where It Is", "magnifyingglass"),
+            "fakeVerse": ("Bluff & Laugh", "theatermasks"), "remix": ("Bluff & Laugh", "theatermasks")]
+        let order = ["blankOut", "beatClock", "lastWord", "scramble", "wordScramble", "whereIsIt", "fakeVerse", "remix", "chain", "coverMe", "duel", "sayIt", "discuss"]
+        let byID = Dictionary(uniqueKeysWithValues: (kinds + [("wordScramble", "Word Scramble", "Every word is its own tile. Put the words back in order.", "textformat.abc", 1)]).map { ($0.0, $0) })
+        s.menu = order.enumerated().compactMap { i, id in byID[id].map { k in
+            TVGame(id: k.0, title: k.1, blurb: k.2, icon: k.3, minPlayers: k.4, picked: [0, 2, 6, 11].contains(i), category: cat[id]?.0 ?? "Together & Face-off", categoryIcon: cat[id]?.1 ?? "person.3") } }
         s.verseMenu = [TVVerse(id: "a", ref: "Psalms 23:1", preview: "The LORD is my shepherd; I shall not want.", owner: "", picked: true),
                        TVVerse(id: "b", ref: "John 3:16", preview: "For God so loved the world, that he gave his only begotten Son…", owner: "Ava", picked: true),
                        TVVerse(id: "c", ref: "Proverbs 3:5", preview: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.", owner: "Sam", picked: false)]
@@ -96,6 +104,13 @@ struct TVLobby: View {
     @FocusState private var focused: String?
     @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : .games)
     enum Tab { case games, verses, players }
+    @State private var category = ""
+    /// The menu groups, in the order the phone sent the games.
+    private var categories: [(title: String, icon: String)] {
+        var seen = Set<String>(), out: [(String, String)] = []
+        for g in state.menu where !g.category.isEmpty && seen.insert(g.category).inserted { out.append((g.category, g.categoryIcon)) }
+        return out
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -121,8 +136,22 @@ struct TVLobby: View {
             }
             switch tab {
             case .games:
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 4), spacing: 28) {
-                    ForEach(state.menu) { g in
+                let cats = categories
+                HStack(spacing: 14) {
+                    ForEach(cats, id: \.title) { c in
+                        Button { category = c.title } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: c.icon).font(.system(size: 26))
+                                Text(c.title).font(.system(size: 28, weight: category == c.title ? .bold : .regular))
+                                Text("\(state.menu.filter { $0.category == c.title && $0.picked }.count)").font(.system(size: 24)).foregroundStyle(dim)
+                            }.padding(.horizontal, 20).padding(.vertical, 10).foregroundStyle(category == c.title ? gold : text)
+                                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(category == c.title ? 0.12 : 0.04)))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(category == c.title ? gold : Color.clear, lineWidth: 3))
+                        }.buttonStyle(MenuCardStyle()).focused($focused, equals: "cat-\(c.title)")
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
+                    ForEach(state.menu.filter { $0.category == (category.isEmpty ? (cats.first?.title ?? "") : category) }) { g in
                         Button { receiver.toggle(g.id) } label: { card(g) }
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
                     }
@@ -149,7 +178,7 @@ struct TVLobby: View {
         }
         .padding(.horizontal, 90).padding(.vertical, 50)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { focused = state.menu.first?.id }
+        .onAppear { focused = state.menu.first?.id; category = categories.first?.title ?? "" }
     }
 
     private func tabButton(_ t: Tab, _ title: String, _ count: String) -> some View {

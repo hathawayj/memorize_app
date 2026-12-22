@@ -14,6 +14,8 @@ final class GameEngine: ObservableObject {
     @Published var plan: [GameKind] = [.blankOut, .whereIsIt, .discuss]
     /// Shown on the TV menu when Start can't go ahead (no verse picked, for example).
     @Published var lobbyNote = ""
+    /// The Music switch on the host screen: quiet music on the Apple TV.
+    @Published var musicOn = UserDefaults.standard.object(forKey: "mv.game.music") as? Bool ?? true
     /// Everyone here for game night, and the ones sitting this out. `players` is the roster minus those.
     @Published var roster: [Player] = []
     @Published var sitOut: Set<UUID> = []
@@ -160,6 +162,7 @@ final class GameEngine: ObservableObject {
         switch g {
         case .blankOut: min(4, max(1, eligible(words(verse.text)).count))
         case .scramble: 2
+        case .wordScramble: max(1, min(3, words(verse.text).count / 7))
         case .whereIsIt: 3
         case .chain: chunkParts(words(verse.text), count: max(2, min(6, words(verse.text).count / 4))).count
         case .sayIt: max(1, players.count)
@@ -185,7 +188,7 @@ final class GameEngine: ObservableObject {
         board.reference = verse.ref
         switch g {
         case .blankOut: setupBlank()
-        case .scramble: setupScramble()
+        case .scramble, .wordScramble: setupScramble()
         case .whereIsIt: setupWhere()
         case .chain: setupChain()
         case .sayIt: setupSay()
@@ -267,7 +270,7 @@ final class GameEngine: ObservableObject {
             if let i = a.index, let c = choicesFor[p.id], c.indices.contains(i) { return norm(c[i]) == norm(target) }
             if let t = a.text { return norm(t) == norm(target) }
             return false
-        case .scramble:
+        case .scramble, .wordScramble:
             guard let o = a.order, let t = tilesFor[p.id], o.count == t.count, o.allSatisfy({ t.indices.contains($0) }) else { return false }
             return o.map { t[$0] }.joined(separator: " ") == (perPlayerParts[p.id] ?? []).joined(separator: " ")
         case .whereIsIt:
@@ -308,9 +311,9 @@ final class GameEngine: ObservableObject {
 
     private func answerText(for g: GameKind) -> String {
         switch g {
-        case .blankOut: target
+        case .blankOut: targetShown
         case .whereIsIt: correctRef
-        case .scramble, .duel: verse.text
+        case .scramble, .wordScramble, .duel: verse.text
         default: ""
         }
     }
@@ -322,10 +325,10 @@ final class GameEngine: ObservableObject {
         board.reveal = true
         if let g = current {
             switch g {
-            case .blankOut: board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: $0.offset == hiddenTarget ? .done : (hidden.contains($0.offset) ? .hidden : .shown)) }
-                board.detail = target
+            case .blankOut: board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: hiddenTargets.contains($0.offset) ? .done : (hidden.contains($0.offset) ? .hidden : .shown)) }
+                board.detail = targetShown
             case .whereIsIt: board.detail = correctRef
-            case .scramble: board.words = words(verse.text).map { TVWord(text: $0, state: .done) }
+            case .scramble, .wordScramble: board.words = words(verse.text).map { TVWord(text: $0, state: .done) }
             case .sayIt: board.words = words(verse.text).map { TVWord(text: $0, state: .done) }
             case .chain:
                 let parts = chunkParts(words(verse.text), count: max(2, min(6, words(verse.text).count / 4)))
@@ -355,24 +358,25 @@ final class GameEngine: ObservableObject {
 
     // MARK: Questions
 
-    private var hiddenTarget = -1
+    private var hiddenTargets: Set<Int> = []
+    private var targetShown = ""
 
     private func setupBlank() {
         let w = words(verse.text)
-        let pool = eligible(w).filter { !hidden.contains($0) }
-        guard let t = pool.randomElement() else { finishGame(); return }
-        hidden.append(t); hiddenTarget = t
-        target = core(w[t])
-        board.words = w.enumerated().map { TVWord(text: $0.element, state: $0.offset == t ? .glow : (hidden.contains($0.offset) ? .hidden : .shown)) }
-        board.detail = ""; board.reveal = false; board.headline = "What is the missing word?"
+        // Two-word blanks only when everyone can type their answer.
+        let pairs = players.allSatisfy { $0.level == .reader }
+        guard let unit = blankUnit(w, excluding: Set(hidden), allowPair: pairs) else { finishGame(); return }
+        hidden.append(contentsOf: unit); hiddenTargets = Set(unit)
+        target = unit.map { core(w[$0]) }.joined()
+        targetShown = unit.map { core(w[$0]) }.joined(separator: " ")
+        board.words = w.enumerated().map { TVWord(text: $0.element, state: hiddenTargets.contains($0.offset) ? .glow : (hidden.contains($0.offset) ? .hidden : .shown)) }
+        board.detail = ""; board.reveal = false; board.headline = unit.count > 1 ? "What are the missing words?" : "What is the missing word?"
         choicesFor = [:]
         for p in players {
-            let blanked = w.enumerated().map { hidden.contains($0.offset) ? ($0.offset == t ? "[ ____ ]" : "____") : $0.element }.joined(separator: " ")
-            var s = PlayerScreen(mode: .type, title: "Blank Out", prompt: "Type the missing word.", passage: blanked, speak: blanked.replacingOccurrences(of: "____", with: "blank"))
+            let text = blanked(w, hidden: Set(hidden), asking: hiddenTargets)
+            var s = PlayerScreen(mode: .type, title: "Blank Out", prompt: unit.count > 1 ? "Type the missing words." : "Type the missing word.", passage: text, speak: text.replacingOccurrences(of: "____", with: "blank"))
             if p.level != .reader {
-                var opts = Array(Set(w.map(core).filter { $0.count >= 3 && $0 != target })).shuffled().prefix(p.level.choiceCount - 1).map { $0 }
-                for extra in ["love", "faith", "light", "grace", "truth", "peace"] where opts.count < p.level.choiceCount - 1 && extra != target { opts.append(extra) }
-                let all = (opts + [target]).shuffled()
+                let all = (distractors(for: target, in: w, count: p.level.choiceCount - 1) + [target]).shuffled()
                 choicesFor[p.id] = all
                 s.mode = .choose; s.choices = all; s.prompt = "Tap the missing word."
             }
@@ -380,7 +384,29 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    /// Word Scramble: every word is its own tile. A few words at a time, a new stretch of the verse each round.
+    private func setupWordScramble() {
+        let w = words(verse.text)
+        let stretch = 7
+        let start = min(max(0, (round - 1) * stretch), max(0, w.count - 1))
+        let end = min(w.count, start + stretch)
+        board.words = w.enumerated().map { TVWord(text: $0.element, state: ($0.offset >= start && $0.offset < end) ? .hidden : .shown) }
+        board.detail = ""; board.reveal = false; board.headline = "Put the words back in order"
+        tilesFor = [:]; perPlayerParts = [:]
+        for p in players {
+            let len = p.level == .reader ? end - start : min(end - start, p.level == .learning ? 5 : 4)
+            let parts = Array(w[start..<(start + max(2, len) > end ? end : start + max(2, len))])
+            var shuffled = parts.shuffled()
+            if shuffled == parts, parts.count > 1 { shuffled.reverse() }
+            tilesFor[p.id] = shuffled
+            perPlayerParts[p.id] = parts
+            let before = w[0..<start].joined(separator: " ")
+            screens[p.id] = PlayerScreen(mode: .order, title: "Word Scramble", prompt: start > 0 ? "Tap the words in order. The verse so far: “\(before)”" : "Tap the words in order.", tiles: shuffled, speak: parts.joined(separator: " "))
+        }
+    }
+
     private func setupScramble() {
+        if current == .wordScramble { setupWordScramble(); return }
         let w = words(verse.text)
         let readerN = min(6, max(2, min(5, w.count / 3)) + round - 1)
         board.words = w.map { TVWord(text: $0, state: .hidden) }
@@ -500,11 +526,12 @@ final class GameEngine: ObservableObject {
                 scores: scores, showsMeter: mode.showsMeter, meter: meter, meterGoal: meterGoal,
                 verseRef: verses.isEmpty ? "" : verse.ref, verseText: verses.isEmpty ? "" : verse.text,
                 showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board,
-                menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0)) } : [],
+                menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0), category: $0.category.title, categoryIcon: $0.category.icon) } : [],
 
                 verseMenu: phase == .lobby ? verseMenu : [],
                 seats: phase == .lobby ? roster.map { TVSeat(id: $0.id.uuidString, label: label($0), onPhone: $0.peer == nil ? "" : ($0.peer!.split(separator: "·").first.map(String.init) ?? ""), playing: !sitOut.contains($0.id)) } : [],
-                canStart: !players.isEmpty && !plan.isEmpty && verseMenu.contains(where: \.picked), lobbyNote: lobbyNote)
+                canStart: !players.isEmpty && !plan.isEmpty && verseMenu.contains(where: \.picked), lobbyNote: lobbyNote,
+                music: musicOn)
     }
 
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }
@@ -724,9 +751,7 @@ final class GameEngine: ObservableObject {
                 let blanked = w.enumerated().map { $0.offset == mine ? "[ ____ ]" : $0.element }.joined(separator: " ")
                 var s = PlayerScreen(mode: .type, title: "Cover Me", prompt: "\(next.name) can't see “\(core(w[theirs]))”. Tell them, without just saying where it goes. Then fill in your own blank.", passage: blanked, speak: "")
                 if p.level != .reader {
-                    var opts = Array(Set(w.map(core).filter { $0.count >= 3 && $0 != targetFor[p.id] })).shuffled().prefix(p.level.choiceCount - 1).map { $0 }
-                    for extra in ["love", "faith", "light", "grace", "truth", "peace"] where opts.count < p.level.choiceCount - 1 && extra != targetFor[p.id] { opts.append(extra) }
-                    let all = (opts + [targetFor[p.id] ?? ""]).shuffled()
+                    let all = (distractors(for: targetFor[p.id] ?? "", in: w, count: p.level.choiceCount - 1) + [targetFor[p.id] ?? ""]).shuffled()
                     choicesFor[p.id] = all; s.mode = .choose; s.choices = all
                 }
                 screens[p.id] = s
@@ -902,12 +927,10 @@ final class GameEngine: ObservableObject {
     private func clockAsk(_ p: Player, note: String? = nil, good: Bool? = nil) {
         let v = verses.randomElement() ?? verse
         let w = words(v.text)
-        guard let t = eligible(w).randomElement() else { return }
+        guard let unit = blankUnit(w, excluding: [], allowPair: false, singleStopRate: 0.1), let t = unit.first else { return }
         let target = core(w[t])
         clockTarget[p.id] = target
-        var opts = Array(Set(w.map(core).filter { $0.count >= 3 && $0 != target })).shuffled().prefix(max(1, p.level.choiceCount - 1)).map { $0 }
-        for extra in ["love", "faith", "light", "grace", "truth", "peace", "heart", "word"] where opts.count < p.level.choiceCount - 1 && extra != target && !opts.contains(extra) { opts.append(extra) }
-        let all = (opts + [target]).shuffled()
+        let all = (distractors(for: target, in: w, count: max(1, p.level.choiceCount - 1)) + [target]).shuffled()
         clockChoices[p.id] = all
         let blanked = w.enumerated().map { $0.offset == t ? "[ ____ ]" : $0.element }.joined(separator: " ")
         screens[p.id] = PlayerScreen(mode: .choose, title: "\(clockCount[p.id] ?? 0) so far", prompt: v.ref, passage: blanked, choices: all, feedback: note, good: good, score: nil)
@@ -955,12 +978,86 @@ final class GameEngine: ObservableObject {
         return out
     }
 
+    /// For the self-test: how often blanks are stop words, and how often they are two-word blanks.
+    func blankStats(_ text: String) -> String {
+        let w = words(text)
+        var singles = 0, pairs = 0, stopOnly = 0, stopInPair = 0, clockStop = 0
+        for _ in 0..<3000 {
+            if let u = blankUnit(w, excluding: [], allowPair: true) {
+                if u.count == 1 { singles += 1 } else { pairs += 1 }
+                if u.allSatisfy({ isStop(w[$0]) }) { stopOnly += 1 }
+                if u.count > 1, u.contains(where: { isStop(w[$0]) }) { stopInPair += 1 }
+            }
+            if let u = blankUnit(w, excluding: [], allowPair: false, singleStopRate: 0.1), isStop(w[u[0]]) { clockStop += 1 }
+        }
+        return "singles=\(singles) pairs=\(pairs) stopWordAlone=\(stopOnly) pairWithStop=\(stopInPair) clockStopShare=\(Double(clockStop) / 3000)"
+    }
+
     // MARK: Text helpers
 
     func words(_ s: String) -> [String] { s.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init) }
     private func core(_ w: String) -> String { w.lowercased().filter { $0.isLetter || $0 == "'" || $0 == "’" } }
     private func norm(_ s: String) -> String { core(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
-    private func eligible(_ w: [String]) -> [Int] { w.indices.filter { core(w[$0]).count >= 4 } }
+    /// Little words that carry little meaning ("the", "of", "unto", "thou"). They are blanked rarely, and then with a neighbour.
+    private static let stop: Set<String> = [
+        "a", "an", "the", "and", "or", "but", "nor", "of", "to", "in", "on", "at", "by", "for", "with", "from", "as", "is", "are", "was", "were",
+        "be", "been", "am", "it", "its", "he", "him", "his", "she", "her", "they", "them", "their", "we", "us", "our", "you", "your", "i", "me", "my",
+        "that", "this", "these", "those", "which", "who", "whom", "whose", "what", "not", "no", "so", "if", "then", "than", "do", "did", "does",
+        "have", "has", "had", "will", "would", "shall", "should", "can", "could", "may", "might", "must", "all", "any", "there", "here", "when",
+        "where", "how", "also", "into", "unto", "upon", "thou", "thee", "thy", "thine", "ye", "hath", "hast", "doth", "dost", "art", "wilt", "shalt",
+        "saith", "yea", "nay", "let", "out", "up", "about", "over", "after", "before", "because", "even", "yet", "own"]
+    private func isStop(_ w: String) -> Bool { Self.stop.contains(core(w)) }
+
+    /// Words worth asking about: not a stop word, at least three letters. Falls back to longer words if a verse has almost none.
+    private func eligible(_ w: [String]) -> [Int] {
+        let content = w.indices.filter { !isStop(w[$0]) && core(w[$0]).count >= 3 }
+        return content.count >= 2 ? content : w.indices.filter { core(w[$0]).count >= 4 }
+    }
+
+    /// The word or words to blank next. Meaningful words come first. A stop word is blanked now and then, and only together with the word
+    /// next to it, and a meaningful word sometimes takes a neighbouring stop word along. `singleStopRate` lets quick games blank a lone
+    /// stop word occasionally instead.
+    private func blankUnit(_ w: [String], excluding: Set<Int>, allowPair: Bool, singleStopRate: Double = 0) -> [Int]? {
+        let free = w.indices.filter { !excluding.contains($0) && !core(w[$0]).isEmpty }
+        let good = Set(eligible(w))
+        let content = free.filter { good.contains($0) }
+        let stops = free.filter { isStop(w[$0]) }
+        func roll() -> Double { Double.random(in: 0..<1) }
+        if !allowPair, singleStopRate > 0, !stops.isEmpty, roll() < singleStopRate, let s = stops.randomElement() { return [s] }
+        let anchor: Int
+        if allowPair, !stops.isEmpty, roll() < 0.12 || content.isEmpty { anchor = stops.randomElement()! }
+        else if let c = content.randomElement() { anchor = c }
+        else if let f = free.randomElement() { anchor = f }
+        else { return nil }
+        guard allowPair else { return [anchor] }
+        let near = [anchor - 1, anchor + 1].filter { w.indices.contains($0) && !excluding.contains($0) && !core(w[$0]).isEmpty }
+        if isStop(w[anchor]) {
+            if let n = near.filter({ !isStop(w[$0]) }).randomElement() ?? near.randomElement() { return [anchor, n].sorted() }
+        } else if roll() < 0.3, let n = near.filter({ isStop(w[$0]) }).randomElement() {
+            return [anchor, n].sorted()
+        }
+        return [anchor]
+    }
+
+    /// Wrong choices that look like the right one: little words for a little word, meaningful words for a meaningful word.
+    private func distractors(for target: String, in w: [String], count: Int, fillers: [String] = ["love", "faith", "light", "grace", "truth", "peace", "heart", "word"]) -> [String] {
+        let wantStop = Self.stop.contains(target)
+        var pool = Array(Set(w.map(core).filter { $0 != target && !$0.isEmpty && Self.stop.contains($0) == wantStop && ($0.count >= 3 || wantStop) })).shuffled()
+        let fill = wantStop ? ["and", "the", "unto", "with", "that", "for", "not", "but"] : fillers
+        for f in fill.shuffled() where pool.count < count && f != target && !pool.contains(f) { pool.append(f) }
+        return Array(pool.prefix(count))
+    }
+
+    /// The verse with the hidden words shown as blanks. The word group being asked about is one box.
+    private func blanked(_ w: [String], hidden: Set<Int>, asking unit: Set<Int>) -> String {
+        var out: [String] = []
+        for i in w.indices {
+            if unit.contains(i) { if i == unit.min() { out.append("[ " + Array(repeating: "____", count: unit.count).joined(separator: " ") + " ]") } }
+            else if hidden.contains(i) { out.append("____") }
+            else { out.append(w[i]) }
+        }
+        return out.joined(separator: " ")
+    }
 
     func chunkParts(_ w: [String], count: Int) -> [[String]] {
         let n = max(1, min(count, w.count)), size = Double(w.count) / Double(n)
@@ -989,7 +1086,7 @@ final class GameEngine: ObservableObject {
         case .blankOut:
             if let c = choicesFor[p.id], let i = c.firstIndex(where: { norm($0) == norm(target) }) { return Answer(player: p.id, index: i) }
             return Answer(player: p.id, text: target)
-        case .scramble:
+        case .scramble, .wordScramble:
             guard let t = tilesFor[p.id], let parts = perPlayerParts[p.id] else { return nil }
             var used = Set<Int>(); var order: [Int] = []
             for part in parts { if let i = t.indices.first(where: { t[$0] == part && !used.contains($0) }) { used.insert(i); order.append(i) } }

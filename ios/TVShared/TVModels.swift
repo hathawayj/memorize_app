@@ -55,6 +55,9 @@ struct TVGame: Equatable, Codable, Identifiable {
     var icon: String
     var minPlayers: Int
     var picked: Bool
+    /// The menu group it sits in, such as "Fill the Blanks".
+    var category: String = ""
+    var categoryIcon: String = ""
 }
 
 /// One verse on the menu: from the host's box or shared by a player's phone.
@@ -102,6 +105,8 @@ struct TVState: Equatable, Codable {
     var seats: [TVSeat] = []
     var canStart = false
     var lobbyNote = ""
+    /// Whether the Apple TV plays its quiet background music.
+    var music = true
 }
 
 /// Messages between the phone and the Apple TV.

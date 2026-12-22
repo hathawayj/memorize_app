@@ -26,12 +26,12 @@ enum ReadingLevel: String, Codable, CaseIterable, Identifiable {
 }
 
 enum GameKind: String, Codable, CaseIterable, Identifiable {
-    case blankOut, scramble, whereIsIt, chain, sayIt, discuss
+    case blankOut, scramble, whereIsIt, chain, sayIt, discuss, wordScramble
     case fakeVerse, duel, coverMe, remix, lastWord, beatClock
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .blankOut: "Blank Out"; case .scramble: "Scramble"; case .whereIsIt: "Where Is It?"
+        case .blankOut: "Blank Out"; case .scramble: "Scramble"; case .wordScramble: "Word Scramble"; case .whereIsIt: "Where Is It?"
         case .chain: "Chain Recite"; case .sayIt: "Say It"; case .discuss: "Discuss"
         case .fakeVerse: "Fake Verse"; case .duel: "Verse Duel"; case .coverMe: "Cover Me"
         case .remix: "Say It Your Way"; case .lastWord: "Last Word Standing"; case .beatClock: "Beat the Clock"
@@ -41,6 +41,7 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .blankOut: "Words vanish one at a time. Fill in the missing word."
         case .scramble: "Put the pieces of the verse back in order."
+        case .wordScramble: "Every word is its own tile. Put the words back in order, a few at a time."
         case .whereIsIt: "Hear the verse, find where it comes from."
         case .chain: "The family says the verse together, a part each."
         case .sayIt: "One person at a time says it from memory."
@@ -55,7 +56,7 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .blankOut: "text.badge.minus"; case .scramble: "arrow.triangle.swap"; case .whereIsIt: "magnifyingglass"
+        case .blankOut: "text.badge.minus"; case .scramble: "arrow.triangle.swap"; case .wordScramble: "textformat.abc"; case .whereIsIt: "magnifyingglass"
         case .chain: "link"; case .sayIt: "mic"; case .discuss: "bubble.left.and.bubble.right"
         case .fakeVerse: "theatermasks"; case .duel: "bolt.horizontal"; case .coverMe: "person.2"
         case .remix: "wand.and.stars"; case .lastWord: "person.fill.xmark"; case .beatClock: "timer"
@@ -70,6 +71,36 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
     /// Discuss never has points. Chain is a team game by nature.
     var scoreModes: [ScoreMode] {
         switch self { case .discuss: [.off]; case .chain: [.off, .team]; default: ScoreMode.allCases }
+    }
+}
+
+/// How the game menu groups the games.
+enum GameCategory: String, CaseIterable, Identifiable {
+    case fill, order, whereIs, bluff, together
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .fill: "Fill the Blanks"; case .order: "Put It in Order"; case .whereIs: "Know Where It Is"
+        case .bluff: "Bluff & Laugh"; case .together: "Together & Face-off"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .fill: "text.badge.minus"; case .order: "arrow.up.arrow.down"; case .whereIs: "magnifyingglass"
+        case .bluff: "theatermasks"; case .together: "person.3"
+        }
+    }
+}
+
+extension GameKind {
+    var category: GameCategory {
+        switch self {
+        case .blankOut, .beatClock, .lastWord: .fill
+        case .scramble, .wordScramble: .order
+        case .whereIsIt: .whereIs
+        case .fakeVerse, .remix: .bluff
+        case .chain, .coverMe, .duel, .sayIt, .discuss: .together
+        }
     }
 }
 

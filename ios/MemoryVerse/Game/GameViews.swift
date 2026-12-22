@@ -328,7 +328,10 @@ struct GameHostView: View {
                     Button("Learning: Blank Out, Scramble, Discuss") { plan = [.blankOut, .scramble, .discuss] }
                 } label: { Label("Quick picks", systemImage: "sparkles").frame(minHeight: 44) }
                 Toggle("Sounds", isOn: Binding(get: { GameSounds.on }, set: { UserDefaults.standard.set($0, forKey: "mv.game.sounds") }))
-                ForEach(GameKind.allCases) { g in
+                Toggle("Quiet music on the Apple TV", isOn: Binding(get: { engine.musicOn }, set: { engine.musicOn = $0; UserDefaults.standard.set($0, forKey: "mv.game.music") }))
+                ForEach(GameCategory.allCases) { cat in
+                    Text(cat.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).padding(.top, 8)
+                    ForEach(GameKind.allCases.filter { $0.category == cat }) { g in
                     HStack(alignment: .top, spacing: 10) {
                         Button { if plan.contains(g) { plan.remove(g) } else { plan.insert(g) } } label: {
                             Image(systemName: plan.contains(g) ? "checkmark.square.fill" : "square").foregroundStyle(plan.contains(g) ? Theme.accent : Theme.ink2).frame(width: 36, height: 44)
@@ -344,6 +347,7 @@ struct GameHostView: View {
                             }
                         }
                     }
+                }
                 }
             }
             if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(Theme.band) }
