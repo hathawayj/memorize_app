@@ -138,7 +138,7 @@ struct TVLobby: View {
                 tabButton(.verses, "Verses", "\(state.verseMenu.filter(\.picked).count) picked")
                 tabButton(.players, "Players", "\(state.seats.filter(\.playing).count) playing")
                 Spacer()
-            }
+            }.focusSection()
             switch tab {
             case .games:
                 let cats = categories
@@ -154,7 +154,7 @@ struct TVLobby: View {
                                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(category == c.title ? gold : Color.clear, lineWidth: 3))
                         }.buttonStyle(MenuCardStyle()).focused($focused, equals: "cat-\(c.title)")
                     }
-                }
+                }.focusSection()
                 HStack(alignment: .top, spacing: 40) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 2), spacing: 24) {
                         ForEach(state.menu.filter { $0.category == (category.isEmpty ? (cats.first?.title ?? "") : category) }) { g in
@@ -163,7 +163,7 @@ struct TVLobby: View {
                         }
                     }
                     if let g = state.menu.first(where: { $0.id == (focused ?? lastGame) }) ?? state.menu.first(where: { $0.id == lastGame }) { detail(g) }
-                }
+                }.focusSection()
             case .verses:
                 if state.verseMenu.isEmpty { Text("No verses yet. Add verses in the Library on the phone, or ask players to share theirs.").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
@@ -171,7 +171,7 @@ struct TVLobby: View {
                         Button { receiver.toggleVerse(v.id) } label: { verseCard(v) }
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: v.id)
                     }
-                }
+                }.focusSection()
             case .players:
                 if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Family › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
@@ -179,14 +179,26 @@ struct TVLobby: View {
                         Button { receiver.togglePlayer(p.id) } label: { seatCard(p) }
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: p.id)
                     }
-                }
+                }.focusSection()
             }
             Spacer(minLength: 0)
-            Text("Move with the remote. Press the middle button to add or remove a game, verse or player, then choose Start.").font(.system(size: 26)).foregroundStyle(dim)
+            Text("Move with the remote and click to add or remove. Press ▶︎ to start. Menu takes you back to the tabs.").font(.system(size: 26)).foregroundStyle(dim)
         }
         .padding(.horizontal, 90).padding(.vertical, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onChange(of: focused) { _, f in if let f, state.menu.contains(where: { $0.id == f }) { lastGame = f } }
+        .onChange(of: focused) { _, f in
+            guard let f else { return }
+            if state.menu.contains(where: { $0.id == f }) { lastGame = f }
+            // Moving onto a tab or a category opens it, so pushing down always goes straight to what's inside.
+            switch f {
+            case "tab-Games": tab = .games
+            case "tab-Verses": tab = .verses
+            case "tab-Players": tab = .players
+            default: if f.hasPrefix("cat-") { category = String(f.dropFirst(4)) }
+            }
+        }
+        .onExitCommand { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : "tab-Players") }
+        .onPlayPauseCommand { if state.canStart { receiver.start() } }
         .onAppear { focused = state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
     }
 

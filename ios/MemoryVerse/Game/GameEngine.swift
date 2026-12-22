@@ -165,6 +165,19 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    /// Drop the game in progress and go to the next one on the list. Points already earned stay.
+    func skipGame() {
+        guard phase == .play || phase == .discuss || phase == .between, current != nil else { return }
+        autoToken = UUID(); roundToken = UUID(); lwStep = UUID(); talkToken = UUID()
+        roundOpen = false; board.deadline = nil
+        advanceGame()
+    }
+
+    var nextGameTitle: String? {
+        let i = gameIndex + 1
+        return plan.indices.contains(i) ? plan[i].title : nil
+    }
+
     /// Another round with the same people, verses and games.
     func playAgain() {
         guard phase == .wrap else { return }

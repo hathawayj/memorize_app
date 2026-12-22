@@ -501,6 +501,9 @@ struct GameHostView: View {
                 Button { engine.next() } label: { Text(nextTitle).font(.headline).frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 Button("End") { confirmEnd = true }.buttonStyle(.bordered).frame(minHeight: 50)
             }
+            if engine.phase == .play || engine.phase == .discuss {
+                Button { engine.skipGame() } label: { Label(engine.nextGameTitle.map { "Skip to \($0)" } ?? "Skip to the end", systemImage: "forward.end").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.bordered)
+            }
             if engine.phase == .wrap {
                 Button { engine.playAgain() } label: { Label("Play again with the same group", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity, minHeight: 50) }.buttonStyle(.bordered).tint(Theme.accent)
             }
