@@ -14,6 +14,9 @@ final class TVCast: NSObject, ObservableObject {
     /// The Apple TV that is showing the game now.
     @Published private(set) var connected: String?
     @Published private(set) var message = ""
+    /// The group picked a game, or pressed Start, with the Apple TV remote.
+    var onToggle: ((String) -> Void)?
+    var onStart: (() -> Void)?
 
     private let me = MCPeerID(displayName: "Phone·\(Int.random(in: 100...999))")
     private var session: MCSession?
@@ -95,7 +98,16 @@ extension TVCast: MCSessionDelegate {
             }
         }
     }
-    nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {}
+    nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
+        guard let m = try? JSONDecoder().decode(TVMsg.self, from: data) else { return }
+        Task { @MainActor in
+            switch m {
+            case .toggle(let id): onToggle?(id)
+            case .start: onStart?()
+            default: break
+            }
+        }
+    }
     nonisolated func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
     nonisolated func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, with progress: Progress) {}
     nonisolated func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {}

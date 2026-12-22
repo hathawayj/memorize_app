@@ -194,6 +194,7 @@ struct GameHostView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The TV keeps showing the game. A banner at the top brings you back.") }
             .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine, controls: engine.phase != .lobby) }
+            .onChange(of: plan) { _, new in engine.plan = GameKind.allCases.filter { new.contains($0) }; engine.lobbyNote = "" }
             .onChange(of: engine.phase) { old, new in
                 // Mirroring copies this phone's screen, so once the game starts the big board takes over this screen.
                 if old == .lobby, new != .lobby, tv.state == .mirroring { showTV = true }
@@ -214,6 +215,12 @@ struct GameHostView: View {
             return
         }
         TVCast.shared.start()
+        TVCast.shared.onToggle = { id in
+            guard engine.phase == .lobby, let g = GameKind(rawValue: id) else { return }
+            if plan.contains(g) { plan.remove(g) } else { plan.insert(g) }
+        }
+        TVCast.shared.onStart = { if engine.phase == .lobby { startGame() } }
+        engine.plan = GameKind.allCases.filter { plan.contains($0) }
         engine.hosting = true
         if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
         if picked.isEmpty, let c = model.hand.first ?? model.cards.first { picked = [c.id] }
@@ -343,11 +350,11 @@ struct GameHostView: View {
 
     private func startGame() {
         let verses = model.cards.filter { picked.contains($0.id) }.map { GameVerse(id: $0.id, ref: $0.ref, text: $0.text) }
-        guard !verses.isEmpty else { note = "Pick at least one verse."; return }
-        guard !engine.players.isEmpty else { note = "Choose who is playing."; return }
+        guard !verses.isEmpty else { note = "Pick at least one verse."; engine.lobbyNote = "Pick a verse on the phone first."; return }
+        guard !engine.players.isEmpty else { note = "Choose who is playing."; engine.lobbyNote = "Waiting for players to join."; return }
         let chosen = GameKind.allCases.filter { plan.contains($0) }
-        guard !chosen.isEmpty else { note = "Pick at least one game."; return }
-        note = ""
+        guard !chosen.isEmpty else { note = "Pick at least one game."; engine.lobbyNote = "Pick at least one game."; return }
+        note = ""; engine.lobbyNote = ""
         engine.verses = verses
         engine.plan = chosen
         engine.start()

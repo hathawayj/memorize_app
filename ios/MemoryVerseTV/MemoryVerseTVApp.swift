@@ -22,11 +22,17 @@ struct TVHome: View {
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61)
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("-tvDemo") {
+        if ProcessInfo.processInfo.arguments.contains("-tvMenu") {
+            TVLobby(state: TVHome.demoMenu, receiver: receiver)
+        } else if ProcessInfo.processInfo.arguments.contains("-tvDemo") {
             GameTVView(state: TVHome.demo, reactions: [Reaction(emoji: "😂", name: "Ava"), Reaction(emoji: "🔥", name: "Sam")])
         } else if let state = receiver.state {
-            GameTVView(state: state, reactions: receiver.reactions)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if state.phase == .lobby && !state.menu.isEmpty {
+                TVLobby(state: state, receiver: receiver)
+            } else {
+                GameTVView(state: state, reactions: receiver.reactions)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else {
             VStack(spacing: 36) {
                 Text("MemoryVerse").font(.custom("SortsMillGoudy-Regular", fixedSize: 110)).foregroundStyle(text)
@@ -53,5 +59,95 @@ extension TVHome {
         board.answered = [a.id, b.id]
         board.deadline = Date().addingTimeInterval(18)
         return TVState(phase: .board, playing: true, code: "4821", players: [a, b, c], scores: [:], board: board)
+    }
+}
+
+extension TVHome {
+    static var demoMenu: TVState {
+        let kinds: [(String, String, String, String, Int)] = [
+            ("blankOut", "Blank Out", "Words vanish one at a time. Fill in the missing word.", "text.badge.minus", 1),
+            ("scramble", "Scramble", "Put the pieces of the verse back in order.", "arrow.triangle.swap", 1),
+            ("whereIsIt", "Where Is It?", "Hear the verse, find where it comes from.", "magnifyingglass", 1),
+            ("chain", "Chain Recite", "The family says the verse together, a part each.", "link", 1),
+            ("sayIt", "Say It", "One person at a time says it from memory.", "mic", 1),
+            ("discuss", "Discuss", "A question to talk about. No points.", "bubble.left.and.bubble.right", 1),
+            ("fakeVerse", "Fake Verse", "Everyone writes a fake phrase. Can you spot the real one?", "theatermasks", 3),
+            ("duel", "Verse Duel", "Two players race to rebuild the verse.", "bolt.horizontal", 2),
+            ("coverMe", "Cover Me", "Teams. Each player knows a word their teammate is missing.", "person.2", 2),
+            ("remix", "Say It Your Way", "Say the verse as a movie trailer or a weather report.", "wand.and.stars", 3),
+            ("lastWord", "Last Word Standing", "One word each around the table. Miss it and you're out.", "person.fill.xmark", 2),
+            ("beatClock", "Beat the Clock", "Sixty seconds. Fill in as many missing words as you can.", "timer", 1)]
+        var s = TVState(phase: .lobby, code: "4821", players: ["🦊 Josh", "🐼 Ava", "🦁 Sam"].map { TVPlayer(id: UUID(), name: $0, label: $0) })
+        s.menu = kinds.enumerated().map { TVGame(id: $1.0, title: $1.1, blurb: $1.2, icon: $1.3, minPlayers: $1.4, picked: [0, 2, 6, 11].contains($0)) }
+        s.canStart = true
+        return s
+    }
+}
+
+/// The menu on the TV: every game, picked with the Siri Remote. The phone keeps the rules and runs the game.
+struct TVLobby: View {
+    let state: TVState
+    @ObservedObject var receiver: TVReceiver
+    private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61), warn = Color(hex: 0xE5806B)
+    @FocusState private var focused: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Pick tonight’s games").font(.custom("SortsMillGoudy-Regular", fixedSize: 70)).foregroundStyle(text)
+                    Text(state.players.isEmpty ? "Others join from MemoryVerse › Family › Join a game, code \(state.code)" : state.players.map(\.label).joined(separator: "   "))
+                        .font(.system(size: 30)).foregroundStyle(state.players.isEmpty ? dim : gold)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                    Button { receiver.start() } label: { Text("Start  ▶").font(.system(size: 38, weight: .bold)).padding(.horizontal, 28).padding(.vertical, 8) }
+                        .disabled(!state.canStart)
+                    if !state.lobbyNote.isEmpty { Text(state.lobbyNote).font(.system(size: 26)).foregroundStyle(warn) }
+                    else { Text("\(state.menu.filter(\.picked).count) picked").font(.system(size: 26)).foregroundStyle(dim) }
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 4), spacing: 28) {
+                ForEach(state.menu) { g in
+                    Button { receiver.toggle(g.id) } label: { card(g) }
+                        .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
+                }
+            }
+            Spacer(minLength: 0)
+            Text("Move with the remote. Press the middle button to add or remove a game, then choose Start.").font(.system(size: 26)).foregroundStyle(dim)
+        }
+        .padding(.horizontal, 90).padding(.vertical, 50)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { focused = state.menu.first?.id }
+    }
+
+    private func card(_ g: TVGame) -> some View {
+        let short = state.players.count < g.minPlayers
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: g.icon).font(.system(size: 34)).foregroundStyle(g.picked ? gold : dim)
+                Spacer()
+                Image(systemName: g.picked ? "checkmark.circle.fill" : "circle").font(.system(size: 34)).foregroundStyle(g.picked ? gold : dim.opacity(0.5))
+            }
+            Text(g.title).font(.system(size: 32, weight: .semibold)).foregroundStyle(text).lineLimit(1).minimumScaleFactor(0.7)
+            Text(g.blurb).font(.system(size: 22)).foregroundStyle(dim).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            if short { Text("Needs \(g.minPlayers)+ players").font(.system(size: 22, weight: .semibold)).foregroundStyle(warn) }
+            Spacer(minLength: 0)
+        }
+        .padding(22).frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(g.picked ? 0.1 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(g.picked ? gold : Color.clear, lineWidth: 3))
+    }
+}
+
+/// Focus look for the menu: the card grows and gets a bright edge, and its text stays readable.
+struct MenuCardStyle: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white, lineWidth: focused ? 6 : 0))
+            .scaleEffect(focused ? 1.06 : 1)
+            .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 24, y: 12)
+            .animation(.easeOut(duration: 0.15), value: focused)
     }
 }

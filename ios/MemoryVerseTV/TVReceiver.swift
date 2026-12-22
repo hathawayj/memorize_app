@@ -26,6 +26,14 @@ final class TVReceiver: NSObject, ObservableObject {
         advertiser.startAdvertisingPeer()
     }
 
+    /// Tell the phone the group picked or dropped a game, or pressed Start.
+    func toggle(_ game: String) { send(.toggle(game)) }
+    func start() { send(.start) }
+    private func send(_ m: TVMsg) {
+        guard !session.connectedPeers.isEmpty, let data = try? JSONEncoder().encode(m) else { return }
+        try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
+    }
+
     fileprivate func received(_ m: TVMsg) {
         switch m {
         case .state(var s, let left):
@@ -33,7 +41,7 @@ final class TVReceiver: NSObject, ObservableObject {
             state = s
         case .reaction(let emoji, let who):
             reactions = (reactions + [Reaction(emoji: emoji, name: who)]).filter { Date().timeIntervalSince($0.at) < 6 }
-        case .hello: break
+        case .hello, .toggle, .start: break
         }
     }
 }

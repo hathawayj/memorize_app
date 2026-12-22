@@ -12,6 +12,8 @@ final class GameEngine: ObservableObject {
     @Published var players: [Player] = []
     @Published var verses: [GameVerse] = []
     @Published var plan: [GameKind] = [.blankOut, .whereIsIt, .discuss]
+    /// Shown on the TV menu when Start can't go ahead (no verse picked, for example).
+    @Published var lobbyNote = ""
     @Published var modes: [GameKind: ScoreMode] = [:]
     @Published private(set) var phase: Phase = .lobby
     @Published private(set) var board = TVBoard()
@@ -493,7 +495,9 @@ final class GameEngine: ObservableObject {
                 players: players.map { TVPlayer(id: $0.id, name: $0.name, label: label($0)) },
                 scores: scores, showsMeter: mode.showsMeter, meter: meter, meterGoal: meterGoal,
                 verseRef: verses.isEmpty ? "" : verse.ref, verseText: verses.isEmpty ? "" : verse.text,
-                showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board)
+                showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board,
+                menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0)) } : [],
+                canStart: !players.isEmpty && !plan.isEmpty, lobbyNote: lobbyNote)
     }
 
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }

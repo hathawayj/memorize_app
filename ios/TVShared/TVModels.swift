@@ -47,6 +47,16 @@ struct TVBoard: Equatable, Codable {
     var deadline: Date?
 }
 
+/// One game on the menu the group picks from.
+struct TVGame: Equatable, Codable, Identifiable {
+    var id: String
+    var title: String
+    var blurb: String
+    var icon: String
+    var minPlayers: Int
+    var picked: Bool
+}
+
 struct TVPlayer: Equatable, Codable, Identifiable { var id: UUID; var name: String; var label: String }
 
 /// Everything the big screen needs to draw one moment of the game. The phone builds it and the TV only draws it,
@@ -68,12 +78,19 @@ struct TVState: Equatable, Codable {
     var showsScoresAtWrap = false
     var awards: [String] = []
     var board = TVBoard()
+    /// Lobby only: every game, with the ones picked so far.
+    var menu: [TVGame] = []
+    var canStart = false
+    var lobbyNote = ""
 }
 
-/// Phone to Apple TV messages.
+/// Messages between the phone and the Apple TV.
 enum TVMsg: Codable {
     /// The state to draw, and how many seconds are left on the countdown (so a TV clock that differs doesn't matter).
     case state(TVState, deadlineLeft: Double?)
     case reaction(emoji: String, name: String)
     case hello(String)
+    /// From the TV: the group tapped a game on the menu, or pressed Start.
+    case toggle(String)
+    case start
 }
