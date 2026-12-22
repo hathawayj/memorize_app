@@ -79,6 +79,10 @@ extension TVHome {
             ("beatClock", "Beat the Clock", "Sixty seconds. Fill in as many missing words as you can.", "timer", 1)]
         var s = TVState(phase: .lobby, code: "4821", players: ["🦊 Josh", "🐼 Ava", "🦁 Sam"].map { TVPlayer(id: UUID(), name: $0, label: $0) })
         s.menu = kinds.enumerated().map { TVGame(id: $1.0, title: $1.1, blurb: $1.2, icon: $1.3, minPlayers: $1.4, picked: [0, 2, 6, 11].contains($0)) }
+        s.verseMenu = [TVVerse(id: "a", ref: "Psalms 23:1", preview: "The LORD is my shepherd; I shall not want.", owner: "", picked: true),
+                       TVVerse(id: "b", ref: "John 3:16", preview: "For God so loved the world, that he gave his only begotten Son…", owner: "Ava", picked: true),
+                       TVVerse(id: "c", ref: "Proverbs 3:5", preview: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.", owner: "Sam", picked: false)]
+        s.seats = [TVSeat(id: "1", label: "🦊 Josh", onPhone: "", playing: true), TVSeat(id: "2", label: "🐼 Ava", onPhone: "Ava", playing: true), TVSeat(id: "3", label: "🦁 Sam", onPhone: "Sam", playing: false)]
         s.canStart = true
         return s
     }
@@ -90,6 +94,8 @@ struct TVLobby: View {
     @ObservedObject var receiver: TVReceiver
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61), warn = Color(hex: 0xE5806B)
     @FocusState private var focused: String?
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : .games)
+    enum Tab { case games, verses, players }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -107,18 +113,84 @@ struct TVLobby: View {
                     else { Text("\(state.menu.filter(\.picked).count) picked").font(.system(size: 26)).foregroundStyle(dim) }
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 4), spacing: 28) {
-                ForEach(state.menu) { g in
-                    Button { receiver.toggle(g.id) } label: { card(g) }
-                        .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
+            HStack(spacing: 16) {
+                tabButton(.games, "Games", "\(state.menu.filter(\.picked).count) picked")
+                tabButton(.verses, "Verses", "\(state.verseMenu.filter(\.picked).count) picked")
+                tabButton(.players, "Players", "\(state.seats.filter(\.playing).count) playing")
+                Spacer()
+            }
+            switch tab {
+            case .games:
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 4), spacing: 28) {
+                    ForEach(state.menu) { g in
+                        Button { receiver.toggle(g.id) } label: { card(g) }
+                            .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
+                    }
+                }
+            case .verses:
+                if state.verseMenu.isEmpty { Text("No verses yet. Add verses in the Library on the phone, or ask players to share theirs.").font(.system(size: 30)).foregroundStyle(dim) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
+                    ForEach(state.verseMenu) { v in
+                        Button { receiver.toggleVerse(v.id) } label: { verseCard(v) }
+                            .buttonStyle(MenuCardStyle()).focused($focused, equals: v.id)
+                    }
+                }
+            case .players:
+                if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Family › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
+                    ForEach(state.seats) { p in
+                        Button { receiver.togglePlayer(p.id) } label: { seatCard(p) }
+                            .buttonStyle(MenuCardStyle()).focused($focused, equals: p.id)
+                    }
                 }
             }
             Spacer(minLength: 0)
-            Text("Move with the remote. Press the middle button to add or remove a game, then choose Start.").font(.system(size: 26)).foregroundStyle(dim)
+            Text("Move with the remote. Press the middle button to add or remove a game, verse or player, then choose Start.").font(.system(size: 26)).foregroundStyle(dim)
         }
         .padding(.horizontal, 90).padding(.vertical, 50)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { focused = state.menu.first?.id }
+    }
+
+    private func tabButton(_ t: Tab, _ title: String, _ count: String) -> some View {
+        Button { tab = t } label: {
+            HStack(spacing: 12) {
+                Text(title).font(.system(size: 32, weight: tab == t ? .bold : .regular))
+                Text(count).font(.system(size: 24)).foregroundStyle(dim)
+            }.padding(.horizontal, 26).padding(.vertical, 12).foregroundStyle(tab == t ? gold : text)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(tab == t ? 0.12 : 0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(tab == t ? gold : Color.clear, lineWidth: 3))
+        }.buttonStyle(MenuCardStyle()).focused($focused, equals: "tab-\(title)")
+    }
+
+    private func verseCard(_ v: TVVerse) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(v.ref).font(.custom("SortsMillGoudy-Regular", fixedSize: 38)).foregroundStyle(text)
+                Spacer()
+                Image(systemName: v.picked ? "checkmark.circle.fill" : "circle").font(.system(size: 34)).foregroundStyle(v.picked ? gold : dim.opacity(0.5))
+            }
+            Text(v.preview).font(.system(size: 22)).foregroundStyle(dim).lineLimit(2)
+            if !v.owner.isEmpty { Text("Shared by \(v.owner)").font(.system(size: 22, weight: .semibold)).foregroundStyle(gold) }
+            Spacer(minLength: 0)
+        }
+        .padding(22).frame(maxWidth: .infinity, minHeight: 170, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(v.picked ? 0.1 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(v.picked ? gold : Color.clear, lineWidth: 3))
+    }
+
+    private func seatCard(_ p: TVSeat) -> some View {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(p.label).font(.system(size: 38, weight: .semibold)).foregroundStyle(p.playing ? text : dim)
+                Text(p.playing ? (p.onPhone.isEmpty ? "On the host phone" : "On \(p.onPhone)’s phone") : "Sitting out").font(.system(size: 24)).foregroundStyle(p.playing ? dim : warn)
+            }
+            Spacer()
+            Image(systemName: p.playing ? "checkmark.circle.fill" : "circle").font(.system(size: 38)).foregroundStyle(p.playing ? gold : dim.opacity(0.5))
+        }
+        .padding(24).frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(p.playing ? 0.1 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(p.playing ? gold : Color.clear, lineWidth: 3))
     }
 
     private func card(_ g: TVGame) -> some View {

@@ -17,6 +17,8 @@ final class TVCast: NSObject, ObservableObject {
     /// The group picked a game, or pressed Start, with the Apple TV remote.
     var onToggle: ((String) -> Void)?
     var onStart: (() -> Void)?
+    var onToggleVerse: ((String) -> Void)?
+    var onTogglePlayer: ((String) -> Void)?
 
     private let me = MCPeerID(displayName: "Phone·\(Int.random(in: 100...999))")
     private var session: MCSession?
@@ -104,6 +106,8 @@ extension TVCast: MCSessionDelegate {
             switch m {
             case .toggle(let id): onToggle?(id)
             case .start: onStart?()
+            case .toggleVerse(let id): onToggleVerse?(id)
+            case .togglePlayer(let id): onTogglePlayer?(id)
             default: break
             }
         }

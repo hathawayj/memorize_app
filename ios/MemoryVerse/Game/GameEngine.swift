@@ -14,6 +14,10 @@ final class GameEngine: ObservableObject {
     @Published var plan: [GameKind] = [.blankOut, .whereIsIt, .discuss]
     /// Shown on the TV menu when Start can't go ahead (no verse picked, for example).
     @Published var lobbyNote = ""
+    /// Everyone here for game night, and the ones sitting this out. `players` is the roster minus those.
+    @Published var roster: [Player] = []
+    @Published var sitOut: Set<UUID> = []
+    @Published var verseMenu: [TVVerse] = []
     @Published var modes: [GameKind: ScoreMode] = [:]
     @Published private(set) var phase: Phase = .lobby
     @Published private(set) var board = TVBoard()
@@ -497,7 +501,10 @@ final class GameEngine: ObservableObject {
                 verseRef: verses.isEmpty ? "" : verse.ref, verseText: verses.isEmpty ? "" : verse.text,
                 showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board,
                 menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0)) } : [],
-                canStart: !players.isEmpty && !plan.isEmpty, lobbyNote: lobbyNote)
+
+                verseMenu: phase == .lobby ? verseMenu : [],
+                seats: phase == .lobby ? roster.map { TVSeat(id: $0.id.uuidString, label: label($0), onPhone: $0.peer == nil ? "" : ($0.peer!.split(separator: "·").first.map(String.init) ?? ""), playing: !sitOut.contains($0.id)) } : [],
+                canStart: !players.isEmpty && !plan.isEmpty && verseMenu.contains(where: \.picked), lobbyNote: lobbyNote)
     }
 
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }

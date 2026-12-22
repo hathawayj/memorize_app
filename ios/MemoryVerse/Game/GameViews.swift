@@ -172,6 +172,7 @@ struct GameHostView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var local: [Player] = []
     @State private var picked: Set<String> = []
+    @State private var seenOffers: Set<String> = []
     @State private var plan: Set<GameKind> = [.blankOut, .whereIsIt, .discuss]
     @State private var acting: UUID?
     @State private var showTV = false
@@ -194,6 +195,7 @@ struct GameHostView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The TV keeps showing the game. A banner at the top brings you back.") }
             .fullScreenCover(isPresented: $showTV) { TVFull(engine: engine, controls: engine.phase != .lobby) }
+            .onChange(of: picked) { _, _ in publishMenu() }
             .onChange(of: plan) { _, new in engine.plan = GameKind.allCases.filter { new.contains($0) }; engine.lobbyNote = "" }
             .onChange(of: engine.phase) { old, new in
                 // Mirroring copies this phone's screen, so once the game starts the big board takes over this screen.
@@ -220,6 +222,17 @@ struct GameHostView: View {
             if plan.contains(g) { plan.remove(g) } else { plan.insert(g) }
         }
         TVCast.shared.onStart = { if engine.phase == .lobby { startGame() } }
+        TVCast.shared.onToggleVerse = { id in
+            guard engine.phase == .lobby else { return }
+            if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+            engine.lobbyNote = ""
+        }
+        TVCast.shared.onTogglePlayer = { id in
+            guard engine.phase == .lobby, let uid = UUID(uuidString: id) else { return }
+            if engine.sitOut.contains(uid) { engine.sitOut.remove(uid) } else { engine.sitOut.insert(uid) }
+            sync()
+        }
+        net.onOffer = { offersChanged() }
         engine.plan = GameKind.allCases.filter { plan.contains($0) }
         engine.hosting = true
         if local.isEmpty { local = [Player(id: model.profile.id, name: model.profile.name, level: ReadingLevel.saved(for: model.profile.id), profileID: model.profile.id)] }
@@ -238,15 +251,46 @@ struct GameHostView: View {
         if ProcessInfo.processInfo.arguments.contains("-gameDemo") { Task { try? await Task.sleep(nanoseconds: 2_000_000_000); demo() } }
     }
 
+    /// Verses the game can use: this phone's box, plus what other phones chose to share.
+    private var pool: [GameVerse] {
+        var out: [GameVerse] = []
+        var seen = Set<String>()
+        for c in Array(model.hand.prefix(1) + model.cards.filter { c in !model.hand.prefix(1).contains { $0.id == c.id } }.prefix(11)) where seen.insert(c.id).inserted {
+            out.append(GameVerse(id: c.id, ref: c.ref, text: c.text))
+        }
+        for k in net.offers.keys.sorted() {
+            let who = (net.phones[k] ?? []).first?.name ?? k.split(separator: "·").first.map(String.init) ?? "A guest"
+            for v in net.offers[k] ?? [] where seen.insert(v.id).inserted { out.append(GameVerse(id: v.id, ref: v.ref, text: v.text, from: who)) }
+        }
+        return out
+    }
+
+    private func publishMenu() {
+        engine.verseMenu = pool.map { TVVerse(id: $0.id, ref: $0.ref, preview: String($0.text.prefix(90)), owner: $0.from ?? "", picked: picked.contains($0.id)) }
+    }
+
     private func sync() {
         guard engine.phase == .lobby else { return }
-        engine.players = local + net.phones.values.flatMap { $0 }
+        engine.roster = local + net.phones.values.flatMap { $0 }
+        engine.sitOut = engine.sitOut.intersection(Set(engine.roster.map(\.id)))
+        engine.players = engine.roster.filter { !engine.sitOut.contains($0.id) }
         engine.reset()
         acting = acting ?? local.first?.id
+        publishMenu()
+    }
+
+    /// A phone shared or took back verses. New ones are picked for the game; ones taken back are dropped.
+    private func offersChanged() {
+        let offered = Set(net.offers.values.flatMap { $0 }.map(\.id))
+        let ownIDs = Set(model.cards.map(\.id))
+        picked = picked.filter { ownIDs.contains($0) || offered.contains($0) }
+        for id in offered where !seenOffers.contains(id) { picked.insert(id) }
+        seenOffers = offered
+        publishMenu()
     }
 
     private func close() {
-        engine.reset(); engine.hosting = false; GameNet.shared.stop(); TVCast.shared.stop()
+        engine.reset(); engine.hosting = false; engine.sitOut = []; engine.verseMenu = []; engine.roster = []; GameNet.shared.stop(); TVCast.shared.stop()
         TVLink.shared.unregisterTV(); UIApplication.shared.isIdleTimerDisabled = false
         model.gameHostOpen = false; dismiss()
     }
@@ -257,12 +301,15 @@ struct GameHostView: View {
         VStack(alignment: .leading, spacing: 18) {
             section("Verses") {
                 if model.cards.isEmpty { Text("Add a verse in the Library first.").foregroundStyle(Theme.ink2) }
-                ForEach(Array(model.hand.prefix(1) + model.cards.filter { c in !model.hand.prefix(1).contains { $0.id == c.id } }.prefix(7))) { c in
+                ForEach(pool, id: \.id) { c in
                     Button { if picked.contains(c.id) { picked.remove(c.id) } else { picked.insert(c.id) } } label: {
                         HStack { Image(systemName: picked.contains(c.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(picked.contains(c.id) ? Theme.accent : Theme.ink2)
-                            Text(c.ref).foregroundStyle(Theme.ink); Spacer() }.frame(minHeight: 44)
+                            Text(c.ref).foregroundStyle(Theme.ink)
+                            if let who = c.from { Text("from \(who)").font(.footnote).foregroundStyle(Theme.ink2) }
+                            Spacer() }.frame(minHeight: 44)
                     }.buttonStyle(.plain)
                 }
+                Text("Other players can share verses from their own box. The TV shows them all too.").font(.footnote).foregroundStyle(Theme.ink2)
             }
             section("On this phone") { LocalPlayersEditor(players: $local).onChange(of: local) { _, _ in sync() } }
             section("On other phones") {
@@ -349,7 +396,7 @@ struct GameHostView: View {
     }
 
     private func startGame() {
-        let verses = model.cards.filter { picked.contains($0.id) }.map { GameVerse(id: $0.id, ref: $0.ref, text: $0.text) }
+        let verses = pool.filter { picked.contains($0.id) }
         guard !verses.isEmpty else { note = "Pick at least one verse."; engine.lobbyNote = "Pick a verse on the phone first."; return }
         guard !engine.players.isEmpty else { note = "Choose who is playing."; engine.lobbyNote = "Waiting for players to join."; return }
         let chosen = GameKind.allCases.filter { plan.contains($0) }
@@ -461,6 +508,7 @@ struct GameJoinView: View {
     @State private var code = ""
     @State private var choosing: FoundHost?
     @State private var acting: UUID?
+    @State private var sharing: Set<String> = []
 
     var body: some View {
         NavigationStack {
@@ -504,6 +552,25 @@ struct GameJoinView: View {
         }
     }
 
+    private var myVerses: [Card] {
+        Array(model.hand.prefix(1) + model.cards.filter { c in !model.hand.prefix(1).contains { $0.id == c.id } }.prefix(11))
+    }
+
+    /// Before the game starts, a player can put verses from their own box into it.
+    private var shareVerses: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Share verses with the game").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink2)
+            Text("The ones you tick show up on the TV for everyone to play.").font(.footnote).foregroundStyle(Theme.ink2)
+            ForEach(myVerses) { c in
+                Button { if sharing.contains(c.id) { sharing.remove(c.id) } else { sharing.insert(c.id) } } label: {
+                    HStack { Image(systemName: sharing.contains(c.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(sharing.contains(c.id) ? Theme.accent : Theme.ink2)
+                        Text(c.ref).foregroundStyle(Theme.ink); Spacer() }.frame(minHeight: 44)
+                }.buttonStyle(.plain)
+            }
+        }
+        .onChange(of: sharing) { _, now in net.offer(myVerses.filter { now.contains($0.id) }.map { GameVerse(id: $0.id, ref: $0.ref, text: $0.text) }) }
+    }
+
     private var playing: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("In \(net.joined ?? "the") game", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.ok).font(.subheadline.weight(.semibold))
@@ -513,6 +580,7 @@ struct GameJoinView: View {
             if let p = local.first(where: { $0.id == acting }) ?? local.first, let s = net.screens[p.id] {
                 PlayerScreenView(screen: s, level: p.level, submit: { i, o, t, d in net.answer(Answer(player: p.id, index: i, order: o, text: t, done: d)) }, react: { net.react(p.id, $0) })
             } else { Text("Waiting for the game to start…").foregroundStyle(Theme.ink2) }
+            if let p = local.first(where: { $0.id == acting }) ?? local.first, (net.screens[p.id]?.mode ?? .wait) == .wait { shareVerses }
         }
     }
 }

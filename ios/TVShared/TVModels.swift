@@ -57,6 +57,24 @@ struct TVGame: Equatable, Codable, Identifiable {
     var picked: Bool
 }
 
+/// One verse on the menu: from the host's box or shared by a player's phone.
+struct TVVerse: Equatable, Codable, Identifiable {
+    var id: String
+    var ref: String
+    var preview: String
+    /// Who shared it. Empty for the host's own.
+    var owner: String
+    var picked: Bool
+}
+
+/// One person who is here for game night, and whether they are in the games.
+struct TVSeat: Equatable, Codable, Identifiable {
+    var id: String
+    var label: String
+    var onPhone: String
+    var playing: Bool
+}
+
 struct TVPlayer: Equatable, Codable, Identifiable { var id: UUID; var name: String; var label: String }
 
 /// Everything the big screen needs to draw one moment of the game. The phone builds it and the TV only draws it,
@@ -80,6 +98,8 @@ struct TVState: Equatable, Codable {
     var board = TVBoard()
     /// Lobby only: every game, with the ones picked so far.
     var menu: [TVGame] = []
+    var verseMenu: [TVVerse] = []
+    var seats: [TVSeat] = []
     var canStart = false
     var lobbyNote = ""
 }
@@ -93,4 +113,6 @@ enum TVMsg: Codable {
     /// From the TV: the group tapped a game on the menu, or pressed Start.
     case toggle(String)
     case start
+    case toggleVerse(String)
+    case togglePlayer(String)
 }

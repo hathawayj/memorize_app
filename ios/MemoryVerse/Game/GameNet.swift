@@ -9,6 +9,8 @@ enum GameMsg: Codable {
     case screens([UUID: PlayerScreen])
     case credit(UUID, String)
     case react(UUID, String)
+    /// A joined phone shares verses from its own box for the game.
+    case offer([GameVerse])
     case bye
 }
 
@@ -28,6 +30,10 @@ final class GameNet: NSObject, ObservableObject {
     @Published private(set) var joined: String?
     @Published private(set) var screens: [UUID: PlayerScreen] = [:]
     @Published private(set) var message = ""
+    /// Host side: verses each phone shared, by phone.
+    @Published private(set) var offers: [String: [GameVerse]] = [:]
+    private var myOffer: [GameVerse] = []
+    var onOffer: (() -> Void)?
 
     var onAnswer: ((Answer) -> Void)?
     var onJoin: (([Player]) -> Void)?
@@ -55,7 +61,7 @@ final class GameNet: NSObject, ObservableObject {
         if role == .client, let s = session, !s.connectedPeers.isEmpty { send(.bye, to: s.connectedPeers) }
         advertiser?.stopAdvertisingPeer(); browser?.stopBrowsingForPeers(); session?.disconnect()
         advertiser = nil; browser = nil; session = nil; watcher = nil
-        role = .none; hosts = []; phones = [:]; joined = nil; screens = [:]; message = ""
+        role = .none; hosts = []; phones = [:]; offers = [:]; joined = nil; screens = [:]; message = ""; myOffer = []
     }
 
     // MARK: Host
@@ -102,6 +108,13 @@ final class GameNet: NSObject, ObservableObject {
         send(.answer(a), to: [h])
     }
 
+    /// Share these verses with the game (an empty list takes them back).
+    func offer(_ verses: [GameVerse]) {
+        myOffer = verses
+        guard let s = session, let h = hostPeer, s.connectedPeers.contains(h) else { return }
+        send(.offer(verses), to: [h])
+    }
+
     func react(_ player: UUID, _ emoji: String) {
         guard let s = session, let h = hostPeer, s.connectedPeers.contains(h) else { return }
         send(.react(player, emoji), to: [h])
@@ -125,8 +138,12 @@ final class GameNet: NSObject, ObservableObject {
         case .screens(let s): if role == .client { screens.merge(s) { $1 } }
         case .credit(let player, let card): if role == .client { onCredit?(player, card) }
         case .react(let player, let emoji): if role == .host { onReact?(player, emoji) }
+        case .offer(let verses):
+            guard role == .host else { return }
+            offers[peer.displayName] = verses.isEmpty ? nil : verses
+            onOffer?()
         case .bye:
-            if role == .host { phones[peer.displayName] = nil; onLeave?(peer.displayName) }
+            if role == .host { phones[peer.displayName] = nil; offers[peer.displayName] = nil; onLeave?(peer.displayName); onOffer?() }
         }
     }
 }
@@ -139,10 +156,11 @@ extension GameNet: MCSessionDelegate {
                 if role == .client, peerID == hostPeer {
                     joined = peerID.displayName; message = ""
                     send(.join(pendingPlayers), to: [peerID])
+                    if !myOffer.isEmpty { send(.offer(myOffer), to: [peerID]) }
                 }
             case .notConnected:
                 if role == .client, peerID == hostPeer { joined = nil; message = "Disconnected from the game." }
-                if role == .host { phones[peerID.displayName] = nil; onLeave?(peerID.displayName) }
+                if role == .host { phones[peerID.displayName] = nil; offers[peerID.displayName] = nil; onLeave?(peerID.displayName); onOffer?() }
             default: break
             }
         }

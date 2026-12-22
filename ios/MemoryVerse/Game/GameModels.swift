@@ -93,7 +93,7 @@ struct Player: Identifiable, Codable, Hashable {
     var peer: String?
 }
 
-struct GameVerse: Codable, Hashable { var id: String; var ref: String; var text: String }
+struct GameVerse: Codable, Hashable { var id: String; var ref: String; var text: String; var from: String? = nil }
 
 struct Answer: Codable {
     var player: UUID
