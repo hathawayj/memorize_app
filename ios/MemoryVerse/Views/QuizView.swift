@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuizView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     @State private var deck: [Card] = []
     @State private var at = 0
     @State private var stage = Stage.prompt
@@ -14,7 +15,7 @@ struct QuizView: View {
                     WelcomePanel(title: "Quiz yourself") {
                         Text("Practice a verse in Hand first. Verses you have reviewed appear here, with the ones that need work first.")
                             .foregroundStyle(Theme.ink2)
-                        Button("Open hand") { model.tab = .hand }.buttonStyle(PrimaryButtonStyle())
+                        Button("Back to hand") { dismiss() }.buttonStyle(PrimaryButtonStyle())
                     }
                 } else { quiz(deck[at]) }
             }
@@ -22,7 +23,6 @@ struct QuizView: View {
         }
         .background(Theme.bg)
         .onAppear { if deck.isEmpty { shuffle() } }
-        .onChange(of: model.tab) { _, tab in if tab == .quiz { shuffle() } }
     }
 
     private func quiz(_ card: Card) -> some View {

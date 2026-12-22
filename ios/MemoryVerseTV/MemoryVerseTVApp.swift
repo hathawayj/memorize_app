@@ -3,16 +3,25 @@ import SwiftUI
 @main
 struct MemoryVerseTVApp: App {
     @StateObject private var receiver = TVReceiver()
-    private let music = TVMusic()
+    @StateObject private var prefs: MusicPrefs
+    private let music: TVMusic
+    init() {
+        let p = MusicPrefs()
+        _prefs = StateObject(wrappedValue: p)
+        music = TVMusic(prefs: p)
+    }
     var body: some Scene {
         WindowGroup {
             ZStack {
                 Color(hex: 0x0E0F10)
-                TVHome(receiver: receiver)
+                TVHome(receiver: receiver, prefs: prefs, music: music)
             }
             .ignoresSafeArea()
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
                 .onChange(of: receiver.state) { _, new in music.update(new) }
+                .onChange(of: prefs.mode) { _, _ in music.refresh() }
+                .onChange(of: prefs.volume) { _, _ in music.refresh() }
+                .onChange(of: prefs.playlist) { _, _ in if prefs.mode == .playlist { music.refresh() } }
                 .preferredColorScheme(.dark)
         }
     }
@@ -21,16 +30,18 @@ struct MemoryVerseTVApp: App {
 /// Waiting screen until a phone starts a game, then the board.
 struct TVHome: View {
     @ObservedObject var receiver: TVReceiver
+    @ObservedObject var prefs: MusicPrefs
+    let music: TVMusic
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61)
 
     var body: some View {
         if ProcessInfo.processInfo.arguments.contains("-tvMenu") {
-            TVLobby(state: TVHome.demoMenu, receiver: receiver)
+            TVLobby(state: TVHome.demoMenu, receiver: receiver, prefs: prefs, music: music)
         } else if ProcessInfo.processInfo.arguments.contains("-tvDemo") {
             GameTVView(state: TVHome.demo, reactions: [Reaction(emoji: "😂", name: "Ava"), Reaction(emoji: "🔥", name: "Sam")])
         } else if let state = receiver.state {
             if state.phase == .lobby && !state.menu.isEmpty {
-                TVLobby(state: state, receiver: receiver)
+                TVLobby(state: state, receiver: receiver, prefs: prefs, music: music)
             } else {
                 GameTVView(state: state, reactions: receiver.reactions)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,10 +115,12 @@ extension TVHome {
 struct TVLobby: View {
     let state: TVState
     @ObservedObject var receiver: TVReceiver
+    @ObservedObject var prefs: MusicPrefs
+    let music: TVMusic
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61), warn = Color(hex: 0xE5806B)
     @FocusState private var focused: String?
-    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : .games)
-    enum Tab { case games, verses, players }
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : (ProcessInfo.processInfo.arguments.contains("-tvMusic") ? .music : .games))
+    enum Tab { case games, verses, players, music }
     @State private var category = ""
     @State private var lastGame = ""
     /// The menu groups, in the order the phone sent the games.
@@ -137,6 +150,7 @@ struct TVLobby: View {
                 tabButton(.games, "Games", "\(state.menu.filter(\.picked).count) picked")
                 tabButton(.verses, "Verses", "\(state.verseMenu.filter(\.picked).count) picked")
                 tabButton(.players, "Players", "\(state.seats.filter(\.playing).count) playing")
+                tabButton(.music, "Music", prefs.mode == .off ? "off" : (prefs.mode == .auto ? "auto" : "\(prefs.playlist.count) songs"))
                 Spacer()
             }.focusSection()
             switch tab {
@@ -172,6 +186,7 @@ struct TVLobby: View {
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: v.id)
                     }
                 }.focusSection()
+            case .music: musicPage
             case .players:
                 if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Family › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
@@ -194,12 +209,16 @@ struct TVLobby: View {
             case "tab-Games": tab = .games
             case "tab-Verses": tab = .verses
             case "tab-Players": tab = .players
+            case "tab-Music": tab = .music
             default: if f.hasPrefix("cat-") { category = String(f.dropFirst(4)) }
             }
         }
-        .onExitCommand { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : "tab-Players") }
-        .onPlayPauseCommand { if state.canStart { receiver.start() } }
-        .onAppear { focused = state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
+        .onExitCommand { if prefs.previewing != nil { music.stopPreview() } else { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : (tab == .players ? "tab-Players" : "tab-Music")) } }
+        .onPlayPauseCommand {
+            if tab == .music, let f = focused, f.hasPrefix("song-") { music.preview(String(f.dropFirst(5))) }
+            else if state.canStart { receiver.start() }
+        }
+        .onAppear { focused = tab == .music ? "song-\(TVSong.hymns[0].id)" : state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
     }
 
     /// The rules and a picture of the game, shown beside the menu while a game is highlighted.
@@ -225,6 +244,85 @@ struct TVLobby: View {
         }
         .padding(22).frame(width: 660, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.05)))
+    }
+
+    // MARK: Music
+
+    private var musicPage: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                ForEach(MusicPrefs.Mode.allCases, id: \.self) { m in
+                    Button { prefs.mode = m } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(m.title).font(.system(size: 30, weight: prefs.mode == m ? .bold : .semibold))
+                            Text(m.blurb).font(.system(size: 22)).foregroundStyle(dim)
+                        }
+                        .foregroundStyle(prefs.mode == m ? gold : text)
+                        .padding(.horizontal, 24).padding(.vertical, 14).frame(width: 400, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(prefs.mode == m ? 0.12 : 0.04)))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(prefs.mode == m ? gold : Color.clear, lineWidth: 3))
+                    }.buttonStyle(MenuCardStyle()).focused($focused, equals: "mode-\(m.rawValue)")
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Text("Volume").font(.system(size: 24)).foregroundStyle(dim).lineLimit(1).fixedSize()
+                    ForEach(MusicPrefs.Volume.allCases, id: \.self) { v in
+                        Button { prefs.volume = v } label: {
+                            Text(v.title).font(.system(size: 26, weight: prefs.volume == v ? .bold : .regular)).foregroundStyle(prefs.volume == v ? gold : text).lineLimit(1).fixedSize()
+                                .padding(.horizontal, 20).padding(.vertical, 10)
+                                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(prefs.volume == v ? 0.12 : 0.04)))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(prefs.volume == v ? gold : Color.clear, lineWidth: 3))
+                        }.buttonStyle(MenuCardStyle()).focused($focused, equals: "vol-\(v.rawValue)")
+                    }
+                }
+            }.focusSection()
+            HStack(spacing: 14) {
+                Text("Hymns").font(.system(size: 30, weight: .semibold))
+                Text("Public-domain tunes on a soft harp").font(.system(size: 22)).foregroundStyle(dim)
+                Spacer()
+                chip("All hymns", "chip-all") { prefs.playlist.formUnion(TVSong.hymns.map(\.id)) }
+                chip("Loops too", "chip-loops") { prefs.playlist.formUnion(TVSong.loops.map(\.id)) }
+                chip("Clear", "chip-none") { prefs.playlist = [] }
+            }.focusSection()
+            ScrollView(showsIndicators: false) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 22), count: 2), spacing: 16) {
+                    ForEach(TVSong.hymns + TVSong.loops) { s in songRow(s) }
+                }.padding(.vertical, 8).padding(.horizontal, 10)
+            }.focusSection()
+            Text("Hymn tunes: public-domain settings from the Mutopia Project, played by a synthesised harp. Loops made for MemoryVerse. Click to add to your playlist, press ▶︎ on a song to hear it.")
+                .font(.system(size: 20)).foregroundStyle(dim.opacity(0.8))
+        }
+    }
+
+    private func chip(_ title: String, _ id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 24)).foregroundStyle(text).padding(.horizontal, 20).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
+        }.buttonStyle(MenuCardStyle()).focused($focused, equals: id)
+    }
+
+    private func songRow(_ s: TVSong) -> some View {
+        let on = prefs.playlist.contains(s.id), playing = prefs.previewing == s.id
+        return HStack(spacing: 10) {
+            Button { prefs.toggle(s.id) } label: {
+                HStack(spacing: 16) {
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 34)).foregroundStyle(on ? gold : dim.opacity(0.5))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(s.title).font(.system(size: 29, weight: .semibold)).foregroundStyle(text).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(s.detail).font(.system(size: 20)).foregroundStyle(dim).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Text(s.length).font(.system(size: 22).monospacedDigit()).foregroundStyle(dim)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(on ? 0.1 : 0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(on ? gold : Color.clear, lineWidth: 3))
+            }.buttonStyle(MenuCardStyle()).focused($focused, equals: "song-\(s.id)")
+            Button { music.preview(s.id) } label: {
+                Image(systemName: playing ? "stop.fill" : "play.fill").font(.system(size: 28)).foregroundStyle(playing ? gold : text)
+                    .frame(width: 70, height: 70).background(Circle().fill(Color.white.opacity(playing ? 0.18 : 0.06)))
+            }.buttonStyle(MenuCardStyle()).focused($focused, equals: "play-\(s.id)")
+        }
     }
 
     private func tabButton(_ t: Tab, _ title: String, _ count: String) -> some View {

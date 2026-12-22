@@ -10,9 +10,9 @@ struct RootView: View {
         TabView(selection: $model.tab) {
             screen(HandView()).tabItem { Label("Hand", systemImage: "rectangle.stack") }.tag(AppTab.hand)
             screen(BoxView()).tabItem { Label("Box", systemImage: "archivebox") }.tag(AppTab.box)
-            screen(QuizView()).tabItem { Label("Quiz", systemImage: "questionmark.circle") }.tag(AppTab.quiz)
-            screen(FamilyView()).tabItem { Label("Family", systemImage: "person.2") }.tag(AppTab.family)
             screen(LibraryView(), header: !model.libraryDeep).tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
+            screen(FamilyView(section: .share)).tabItem { Label("Share", systemImage: "person.2") }.tag(AppTab.share)
+            screen(FamilyView(section: .games)).tabItem { Label("Games", systemImage: "gamecontroller") }.tag(AppTab.games)
         }
         .tint(Theme.accent)
         .sheet(isPresented: $showSettings) { SettingsView() }

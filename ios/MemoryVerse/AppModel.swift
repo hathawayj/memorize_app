@@ -1,7 +1,7 @@
 import SwiftUI
 import Combine
 
-enum AppTab: String { case hand, box, quiz, family, library }
+enum AppTab: String { case hand, box, library, share, games }
 
 @MainActor
 final class AppModel: ObservableObject {

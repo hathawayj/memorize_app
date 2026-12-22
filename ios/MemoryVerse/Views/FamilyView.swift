@@ -2,6 +2,8 @@ import CloudKit
 import SwiftUI
 
 struct FamilyView: View {
+    enum Part { case share, games }
+    var section: Part = .share
     @EnvironmentObject var model: AppModel
     @ObservedObject private var cloud = CloudSync.shared
     @State private var showCreate = false
@@ -14,11 +16,13 @@ struct FamilyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Friends & Family").font(.verse(36, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
-                gameNight
-                statusRow
-                attic
-                mine
+                Text(section == .share ? "Share" : "Games").font(.verse(36, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                if section == .games { gameNight }
+                if section == .share {
+                    statusRow
+                    attic
+                    mine
+                }
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 30)
         }
@@ -30,8 +34,8 @@ struct FamilyView: View {
         .sheet(isPresented: $showStats, onDismiss: { nights = GameHistory.load().count }) { GameStatsView() }
         .onAppear {
             mementos = MementoShelf.load()
-            if ProcessInfo.processInfo.arguments.contains("-gameDemo") || ProcessInfo.processInfo.arguments.contains("-gameSetup") { model.gameHostOpen = true }
-            if ProcessInfo.processInfo.arguments.contains("-showStats") { showStats = true }
+            if section == .games, ProcessInfo.processInfo.arguments.contains("-gameDemo") || ProcessInfo.processInfo.arguments.contains("-gameSetup") { model.gameHostOpen = true }
+            if section == .games, ProcessInfo.processInfo.arguments.contains("-showStats") { showStats = true }
         }
         .sheet(item: $selected) { SharedDetailView(share: $0) }
     }
@@ -42,7 +46,7 @@ struct FamilyView: View {
                 Image(systemName: "gamecontroller.fill").foregroundStyle(Theme.accent)
                 Text("Family game night").font(.verse(24, relativeTo: .title3)).foregroundStyle(Theme.ink)
             }
-            Text("Play with the verses you're learning. The TV is the board and every phone is a controller.").font(.footnote).foregroundStyle(Theme.ink2)
+            Text("Play with the verses you're learning. The TV is the board and every phone is a controller. Pick the games, see the rules, and check the history here.").font(.footnote).foregroundStyle(Theme.ink2)
             HStack(spacing: 10) {
                 Button { model.gameHostOpen = true } label: { Text(GameEngine.shared.hosting ? "Back to the game" : "Host a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 Button { joining = true } label: { Text("Join a game").font(.headline).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.bordered).tint(Theme.accent)

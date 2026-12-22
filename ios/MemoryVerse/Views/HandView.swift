@@ -28,6 +28,7 @@ struct HandView: View {
     @State private var round = 1
     @State private var seconds = 0
     @State private var dragOffset: CGFloat = 0
+    @State private var showQuiz = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var due: [Card] { model.hand }
@@ -37,17 +38,28 @@ struct HandView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button { showQuiz = true } label: { Label("Quiz me", systemImage: "questionmark.circle").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+                        .accessibilityHint("Test yourself on verses you have studied")
+                }
                 if let card = current { practice(card) } else { empty }
             }
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 30)
         }
         .background(Theme.bg)
         .onReceive(tick) { _ in
-            guard model.tab == .hand, scenePhase == .active, let card = current, !card.studied(on: model.day) else { return }
+            guard model.tab == .hand, !showQuiz, scenePhase == .active, let card = current, !card.studied(on: model.day) else { return }
             seconds += 1
             if seconds >= 10 { seconds = 0; model.countReview(card) }
         }
         .onChange(of: current?.id) { _, _ in seconds = 0; revealed = false }
+        .sheet(isPresented: $showQuiz) {
+            NavigationStack {
+                QuizView().navigationTitle("Quiz me").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { showQuiz = false } } }
+            }.environmentObject(model)
+        }
     }
 
     @ViewBuilder private func practice(_ card: Card) -> some View {
