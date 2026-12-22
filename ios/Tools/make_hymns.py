@@ -36,6 +36,7 @@ HYMNS = [
     ("shall-we-gather", "Shall We Gather at the River", "R. Lowry, 1864", "LowryR/hanson_place/hanson_place.mid"),
     ("redeemer-lives", "I Know That My Redeemer Lives", "Tune: Duke Street, J. Hatton", "HattonJ/DukeSt/DukeSt.mid"),
     ("o-god-our-help", "O God, Our Help in Ages Past", "Tune: St. Anne, W. Croft, 1708", "CroftW/st_anne/st_anne.mid"),
+    ("how-firm", "How Firm a Foundation", "Tune: Foundation, c. 1787. Setting: Mutopia Project, CC BY-SA 2.0", "Traditional/Foundation/Foundation.mid"),
     ("come-almighty-king", "Come, Thou Almighty King", "Tune: Italian Hymn, F. de Giardini", "GiardiniFd/italian_hymn/italian_hymn.mid"),
 ]
 

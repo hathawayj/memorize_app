@@ -57,7 +57,7 @@ struct GameTVView: View {
                     ForEach(state.players) { p in Text(p.label).font(f(54, s)).foregroundStyle(gold) }
                 }.frame(maxWidth: 1400 * s)
             }
-            Text("To join, open MemoryVerse › Family › Join a game, and enter  \(state.code)")
+            Text("To join, open MemoryVerse › Games › Join a game, and enter  \(state.code)")
                 .font(.system(size: 34 * s)).foregroundStyle(dim)
         }.padding(80 * s)
     }

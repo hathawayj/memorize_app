@@ -150,7 +150,9 @@ final class PackLibrary: ObservableObject {
         var made: [Data] = []
         switch ext {
         case "scripturepack": made = [data]
+        #if os(iOS)
         case "epub": made = try await EpubConverter().convert(data).map(\.data)
+        #endif
         default: throw PackError.unsupported(ext)
         }
         var added: [Pack] = []

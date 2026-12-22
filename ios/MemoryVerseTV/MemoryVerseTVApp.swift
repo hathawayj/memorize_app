@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct MemoryVerseTVApp: App {
     @StateObject private var receiver = TVReceiver()
+    @StateObject private var host = TVHost()
     @StateObject private var prefs: MusicPrefs
     private let music: TVMusic
     init() {
@@ -14,11 +15,12 @@ struct MemoryVerseTVApp: App {
         WindowGroup {
             ZStack {
                 Color(hex: 0x0E0F10)
-                TVHome(receiver: receiver, prefs: prefs, music: music)
+                TVHome(receiver: receiver, host: host, prefs: prefs, music: music)
             }
             .ignoresSafeArea()
-                .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-                .onChange(of: receiver.state) { _, new in music.update(new) }
+                .onAppear { UIApplication.shared.isIdleTimerDisabled = true; host.begin() }
+                .onChange(of: receiver.state) { _, new in music.update(new ?? host.engine.tvState) }
+                .onReceive(host.engine.objectWillChange.receive(on: DispatchQueue.main)) { _ in if receiver.state == nil { music.update(host.engine.tvState) } }
                 .onChange(of: prefs.mode) { _, _ in music.refresh() }
                 .onChange(of: prefs.volume) { _, _ in music.refresh() }
                 .onChange(of: prefs.playlist) { _, _ in if prefs.mode == .playlist { music.refresh() } }
@@ -30,35 +32,25 @@ struct MemoryVerseTVApp: App {
 /// Waiting screen until a phone starts a game, then the board.
 struct TVHome: View {
     @ObservedObject var receiver: TVReceiver
+    @ObservedObject var host: TVHost
     @ObservedObject var prefs: MusicPrefs
     let music: TVMusic
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61)
 
     var body: some View {
         if ProcessInfo.processInfo.arguments.contains("-tvMenu") {
-            TVLobby(state: TVHome.demoMenu, receiver: receiver, prefs: prefs, music: music)
+            TVLobby(state: TVHome.demoMenu, actions: host, prefs: prefs, music: music)
         } else if ProcessInfo.processInfo.arguments.contains("-tvDemo") {
             GameTVView(state: TVHome.demo, reactions: [Reaction(emoji: "😂", name: "Ava"), Reaction(emoji: "🔥", name: "Sam")])
         } else if let state = receiver.state {
             if state.phase == .lobby && !state.menu.isEmpty {
-                TVLobby(state: state, receiver: receiver, prefs: prefs, music: music)
+                TVLobby(state: state, actions: receiver, prefs: prefs, music: music)
             } else {
                 GameTVView(state: state, reactions: receiver.reactions)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         } else {
-            VStack(spacing: 36) {
-                Text("MemoryVerse").font(.custom("SortsMillGoudy-Regular", fixedSize: 110)).foregroundStyle(text)
-                Text(receiver.host == nil ? "Ready for game night" : "Connected to \(receiver.host ?? "")’s phone")
-                    .font(.system(size: 36, weight: .semibold)).tracking(4).textCase(.uppercase).foregroundStyle(dim)
-                if receiver.host == nil {
-                    Text("On your iPhone, open MemoryVerse › Family › Host a game, then choose “\(receiver.name)” under Big screen.")
-                        .font(.system(size: 34)).foregroundStyle(dim).multilineTextAlignment(.center).frame(maxWidth: 1200)
-                } else {
-                    Text("Pick your verses and games on the phone. The board shows here when you start.").font(.system(size: 34)).foregroundStyle(gold)
-                }
-                Text(receiver.diag).font(.system(size: 24)).foregroundStyle(dim.opacity(0.7)).multilineTextAlignment(.center).frame(maxWidth: 1400)
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            TVStandalone(host: host, prefs: prefs, music: music)
         }
     }
 }
@@ -114,7 +106,7 @@ extension TVHome {
 /// The menu on the TV: every game, picked with the Siri Remote. The phone keeps the rules and runs the game.
 struct TVLobby: View {
     let state: TVState
-    @ObservedObject var receiver: TVReceiver
+    let actions: LobbyActions
     @ObservedObject var prefs: MusicPrefs
     let music: TVMusic
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61), warn = Color(hex: 0xE5806B)
@@ -135,12 +127,12 @@ struct TVLobby: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Pick tonight’s games").font(.custom("SortsMillGoudy-Regular", fixedSize: 56)).foregroundStyle(text)
-                    Text(state.players.isEmpty ? "Others join from MemoryVerse › Family › Join a game, code \(state.code)" : state.players.map(\.label).joined(separator: "   "))
+                    Text(state.players.isEmpty ? "Others join from MemoryVerse › Games › Join a game, code \(state.code)" : state.players.map(\.label).joined(separator: "   "))
                         .font(.system(size: 30)).foregroundStyle(state.players.isEmpty ? dim : gold)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 8) {
-                    Button { receiver.start() } label: { Text("Start  ▶").font(.system(size: 38, weight: .bold)).padding(.horizontal, 28).padding(.vertical, 8) }
+                    Button { actions.start() } label: { Text("Start  ▶").font(.system(size: 38, weight: .bold)).padding(.horizontal, 28).padding(.vertical, 8) }
                         .disabled(!state.canStart)
                     if !state.lobbyNote.isEmpty { Text(state.lobbyNote).font(.system(size: 26)).foregroundStyle(warn) }
                     else { Text("\(state.menu.filter(\.picked).count) picked").font(.system(size: 26)).foregroundStyle(dim) }
@@ -172,7 +164,7 @@ struct TVLobby: View {
                 HStack(alignment: .top, spacing: 40) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 2), spacing: 24) {
                         ForEach(state.menu.filter { $0.category == (category.isEmpty ? (cats.first?.title ?? "") : category) }) { g in
-                            Button { receiver.toggle(g.id) } label: { card(g) }
+                            Button { actions.toggle(g.id) } label: { card(g) }
                                 .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
                         }
                     }
@@ -182,16 +174,16 @@ struct TVLobby: View {
                 if state.verseMenu.isEmpty { Text("No verses yet. Add verses in the Library on the phone, or ask players to share theirs.").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
                     ForEach(state.verseMenu) { v in
-                        Button { receiver.toggleVerse(v.id) } label: { verseCard(v) }
+                        Button { actions.toggleVerse(v.id) } label: { verseCard(v) }
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: v.id)
                     }
                 }.focusSection()
             case .music: musicPage
             case .players:
-                if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Family › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
+                if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Games › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
                     ForEach(state.seats) { p in
-                        Button { receiver.togglePlayer(p.id) } label: { seatCard(p) }
+                        Button { actions.togglePlayer(p.id) } label: { seatCard(p) }
                             .buttonStyle(MenuCardStyle()).focused($focused, equals: p.id)
                     }
                 }.focusSection()
@@ -216,7 +208,7 @@ struct TVLobby: View {
         .onExitCommand { if prefs.previewing != nil { music.stopPreview() } else { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : (tab == .players ? "tab-Players" : "tab-Music")) } }
         .onPlayPauseCommand {
             if tab == .music, let f = focused, f.hasPrefix("song-") { music.preview(String(f.dropFirst(5))) }
-            else if state.canStart { receiver.start() }
+            else if state.canStart { actions.start() }
         }
         .onAppear { focused = tab == .music ? "song-\(TVSong.hymns[0].id)" : state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
     }
@@ -289,7 +281,7 @@ struct TVLobby: View {
                     ForEach(TVSong.hymns + TVSong.loops) { s in songRow(s) }
                 }.padding(.vertical, 8).padding(.horizontal, 10)
             }.focusSection()
-            Text("Hymn tunes: public-domain settings from the Mutopia Project, played by a synthesised harp. Loops made for MemoryVerse. Click to add to your playlist, press ▶︎ on a song to hear it.")
+            Text("Hymn tunes: public-domain settings from the Mutopia Project, played by a synthesised harp (How Firm a Foundation: CC BY-SA 2.0, credited to Mutopia). Loops made for MemoryVerse. Click to add to your playlist, press ▶︎ on a song to hear it.")
                 .font(.system(size: 20)).foregroundStyle(dim.opacity(0.8))
         }
     }
@@ -395,4 +387,77 @@ struct MenuCardStyle: ButtonStyle {
             .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 24, y: 12)
             .animation(.easeOut(duration: 0.15), value: focused)
     }
+}
+
+
+/// The Apple TV running game night by itself: the lobby, then the board, with the remote moving things along.
+struct TVStandalone: View {
+    @ObservedObject var host: TVHost
+    @ObservedObject var prefs: MusicPrefs
+    let music: TVMusic
+    @State private var paused = false
+    @FocusState private var focus: String?
+    private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61)
+
+    var body: some View {
+        let engine = host.engine
+        let state = engine.tvState
+        ZStack {
+            if engine.phase == .lobby {
+                TVLobby(state: state, actions: host, prefs: prefs, music: music)
+            } else {
+                GameTVView(state: state, reactions: engine.reactions).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button { host.advance() } label: { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()) }
+                    .buttonStyle(QuietStyle()).focused($focus, equals: "stage").disabled(paused || engine.phase == .wrap)
+                if engine.phase != .wrap && !paused {
+                    VStack { Spacer(); HStack { Spacer()
+                        Text("Click: \(engine.nextLabel)   ·   Menu: options").font(.system(size: 24, weight: .semibold)).foregroundStyle(dim)
+                            .padding(.horizontal, 20).padding(.vertical, 10).background(Capsule().fill(Color.black.opacity(0.45)))
+                    } }.padding(40).allowsHitTesting(false)
+                }
+                if paused { overlay(title: "Paused", sub: nil, items: pauseItems) }
+                else if engine.phase == .wrap { overlay(title: "That was a good night", sub: "Scores are saved in the phones' game history.", items: wrapItems) }
+            }
+        }
+        .onExitCommand { if engine.phase != .lobby && engine.phase != .wrap { paused.toggle() } }
+        .onPlayPauseCommand { if engine.phase != .lobby && !paused && engine.phase != .wrap { host.advance() } }
+        .onChange(of: engine.phase) { _, p in paused = false; if p != .lobby { focus = p == .wrap ? "item-0" : "stage" } }
+        .onChange(of: paused) { _, p in focus = p ? "item-0" : "stage" }
+    }
+
+    private struct Item { let title: String; let note: String; let warn: Bool; let action: () -> Void }
+
+    private var pauseItems: [Item] {
+        var out = [Item(title: "Resume", note: "", warn: false) { paused = false }]
+        if let next = host.engine.nextGameTitle { out.append(Item(title: "Skip to \(next)", note: "", warn: false) { paused = false; host.skipGame() }) }
+        else { out.append(Item(title: "Skip to the end", note: "", warn: false) { paused = false; host.skipGame() }) }
+        out.append(Item(title: "Move on by itself", note: host.autoAdvance ? "On" : "Off", warn: false) { host.setAutoAdvance(!host.autoAdvance) })
+        out.append(Item(title: "End the night", note: "Back to the game list", warn: true) { paused = false; host.backToLobby() })
+        return out
+    }
+    private var wrapItems: [Item] { [Item(title: "Play again", note: "Same group, same verses", warn: false) { host.playAgain() },
+                                     Item(title: "Change the games", note: "Back to the list", warn: false) { host.backToLobby() }] }
+
+    private func overlay(title: String, sub: String?, items: [Item]) -> some View {
+        ZStack {
+            Color.black.opacity(0.7).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text(title).font(.custom("SortsMillGoudy-Regular", fixedSize: 80)).foregroundStyle(text)
+                if let sub { Text(sub).font(.system(size: 28)).foregroundStyle(dim) }
+                ForEach(Array(items.enumerated()), id: \.offset) { i, it in
+                    Button(action: it.action) {
+                        HStack { Text(it.title).font(.system(size: 36, weight: .semibold)).foregroundStyle(it.warn ? Color(hex: 0xE5806B) : text); Spacer()
+                            Text(it.note).font(.system(size: 26)).foregroundStyle(dim) }
+                            .padding(.horizontal, 32).padding(.vertical, 20).frame(width: 760)
+                            .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.1)))
+                    }.buttonStyle(MenuCardStyle()).focused($focus, equals: "item-\(i)")
+                }
+            }
+        }
+    }
+}
+
+/// No visible change when focused: the whole screen is one click target.
+struct QuietStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }

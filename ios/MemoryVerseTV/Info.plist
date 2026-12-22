@@ -26,9 +26,11 @@
 	<array>
 		<string>_mvtv._tcp</string>
 		<string>_mvtv._udp</string>
+		<string>_mvgame._tcp</string>
+		<string>_mvgame._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>MemoryVerse shows the family game on this TV when a phone on your Wi-Fi sends it. Nothing leaves your home network.</string>
+	<string>MemoryVerse runs family game night on this TV and finds phones on your Wi-Fi that want to join. Nothing leaves your home network.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>SortsMillGoudy-Regular.ttf</string>

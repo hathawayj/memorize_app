@@ -3,7 +3,7 @@ import Foundation
 
 extension TVSong {
     static let loops: [TVSong] = [
-        TVSong(id: "music-lobby", file: "music-lobby", title: "Still Waters", detail: "Gentle harp in D major. Plays while you pick games.", seconds: 72, hymn: false),
+        TVSong(id: "music-lobby", file: "music-lobby", title: "Still Waters", detail: "Gentle harp in D major. Plays while you pick games.", seconds: 54, hymn: false),
         TVSong(id: "music-focus", file: "music-focus", title: "Green Pastures", detail: "Slow and spacious, for remembering.", seconds: 96, hymn: false),
         TVSong(id: "music-pulse", file: "music-pulse", title: "Walking Together", detail: "A little more movement, for timed rounds.", seconds: 80, hymn: false),
         TVSong(id: "music-wrap", file: "music-wrap", title: "Evening Rest", detail: "A short, warm ending.", seconds: 31, hymn: false),
@@ -27,6 +27,7 @@ extension TVSong {
         TVSong(id: "hymn-shall-we-gather", file: "hymn-shall-we-gather", title: "Shall We Gather at the River", detail: "R. Lowry, 1864", seconds: 75, hymn: true),
         TVSong(id: "hymn-redeemer-lives", file: "hymn-redeemer-lives", title: "I Know That My Redeemer Lives", detail: "Tune: Duke Street, J. Hatton", seconds: 25, hymn: true),
         TVSong(id: "hymn-o-god-our-help", file: "hymn-o-god-our-help", title: "O God, Our Help in Ages Past", detail: "Tune: St. Anne, W. Croft, 1708", seconds: 39, hymn: true),
+        TVSong(id: "hymn-how-firm", file: "hymn-how-firm", title: "How Firm a Foundation", detail: "Tune: Foundation, c. 1787. Setting: Mutopia Project, CC BY-SA 2.0", seconds: 30, hymn: true),
         TVSong(id: "hymn-come-almighty-king", file: "hymn-come-almighty-king", title: "Come, Thou Almighty King", detail: "Tune: Italian Hymn, F. de Giardini", seconds: 30, hymn: true),
     ]
 }

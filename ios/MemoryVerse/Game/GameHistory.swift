@@ -65,6 +65,7 @@ struct GameStats {
     var best: [VerseRow] { verses.filter { $0.right + $0.wrong >= 3 }.sorted { $0.accuracy > $1.accuracy }.prefix(5).map { $0 } }
 }
 
+#if os(iOS)
 struct GameStatsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sessions = GameHistory.load()
@@ -189,3 +190,5 @@ private struct SessionDetail: View {
         .background(Theme.bg).navigationTitle("Game night").navigationBarTitleDisplayMode(.inline)
     }
 }
+
+#endif
