@@ -58,6 +58,8 @@ struct PlayerScreenView: View {
 
     @ViewBuilder private var controls: some View {
         switch screen.mode {
+        case .draw:
+            DrawingPad { png in submit(nil, nil, png.base64EncodedString(), nil) }
         case .choose, .say:
             VStack(spacing: 10) {
                 ForEach(Array(screen.choices.enumerated()), id: \.offset) { i, c in
@@ -586,5 +588,57 @@ struct GameJoinView: View {
             } else { Text("Waiting for the game to start…").foregroundStyle(Theme.ink2) }
             if let p = local.first(where: { $0.id == acting }) ?? local.first, (net.screens[p.id]?.mode ?? .wait) == .wait { shareVerses }
         }
+    }
+}
+
+
+/// A finger-drawing pad for Draw the Verse. Sends a small PNG when done.
+struct DrawingPad: View {
+    let done: (Data) -> Void
+    @State private var strokes: [[CGPoint]] = []
+    @State private var size = CGSize(width: 320, height: 240)
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Canvas { ctx, _ in
+                for s in strokes where !s.isEmpty {
+                    var path = Path(); path.move(to: s[0])
+                    if s.count == 1 { path.addLine(to: CGPoint(x: s[0].x + 0.1, y: s[0].y)) }
+                    for pt in s.dropFirst() { path.addLine(to: pt) }
+                    ctx.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                }
+            }
+            .frame(maxWidth: .infinity).aspectRatio(4.0 / 3.0, contentMode: .fit)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+            .background(GeometryReader { g in Color.clear.onAppear { size = g.size }.onChange(of: g.size) { _, n in size = n } })
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    if v.translation == .zero { strokes.append([v.location]) } else if !strokes.isEmpty { strokes[strokes.count - 1].append(v.location) }
+                })
+            HStack {
+                Button("Undo") { if !strokes.isEmpty { strokes.removeLast() } }.buttonStyle(.bordered).disabled(strokes.isEmpty)
+                Button("Clear") { strokes = [] }.buttonStyle(.bordered).disabled(strokes.isEmpty)
+                Spacer()
+                Button("Done") { done(png()) }.buttonStyle(.borderedProminent).tint(Theme.accent).disabled(strokes.isEmpty)
+            }.frame(minHeight: 44)
+        }
+    }
+
+    private func png() -> Data {
+        let target = CGSize(width: 480, height: 360)
+        let k = target.width / max(1, size.width)
+        let img = UIGraphicsImageRenderer(size: target).image { c in
+            UIColor.white.setFill(); c.fill(CGRect(origin: .zero, size: target))
+            let cg = c.cgContext
+            cg.setStrokeColor(UIColor.black.cgColor); cg.setLineWidth(5 * k); cg.setLineCap(.round); cg.setLineJoin(.round)
+            for s in strokes where !s.isEmpty {
+                cg.beginPath(); cg.move(to: CGPoint(x: s[0].x * k, y: s[0].y * k))
+                if s.count == 1 { cg.addLine(to: CGPoint(x: s[0].x * k + 0.1, y: s[0].y * k)) }
+                for pt in s.dropFirst() { cg.addLine(to: CGPoint(x: pt.x * k, y: pt.y * k)) }
+                cg.strokePath()
+            }
+        }
+        return img.pngData() ?? Data()
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 struct TVWord: Equatable, Codable {
-    enum State: String, Codable { case shown, hidden, glow, done }
+    enum State: String, Codable { case shown, hidden, glow, done, jumbled }
     var text: String
     var state: State = .shown
 }
@@ -45,6 +45,8 @@ struct TVBoard: Equatable, Codable {
     var rows: [TVRow] = []
     /// When set, the TV shows a countdown to this moment.
     var deadline: Date?
+    /// A player's drawing (PNG), for Draw the Verse.
+    var drawing: Data?
 }
 
 /// One game on the menu the group picks from.
@@ -58,6 +60,9 @@ struct TVGame: Equatable, Codable, Identifiable {
     /// The menu group it sits in, such as "Fill the Blanks".
     var category: String = ""
     var categoryIcon: String = ""
+    /// Key rules, a few short lines, and how many people and how long.
+    var rules: [String] = []
+    var facts: String = ""
 }
 
 /// One verse on the menu: from the host's box or shared by a player's phone.

@@ -21,76 +21,109 @@ final class GameEngine: ObservableObject {
     @Published var sitOut: Set<UUID> = []
     @Published var verseMenu: [TVVerse] = []
     @Published var modes: [GameKind: ScoreMode] = [:]
-    @Published private(set) var phase: Phase = .lobby
-    @Published private(set) var board = TVBoard()
-    @Published private(set) var screens: [UUID: PlayerScreen] = [:]
-    @Published private(set) var scores: [UUID: Int] = [:]
-    @Published private(set) var meter = 0
-    @Published private(set) var meterGoal = 10
-    @Published private(set) var current: GameKind?
-    @Published private(set) var round = 0
-    @Published private(set) var roundOpen = false
-    @Published private(set) var memento: Memento?
+    @Published var phase: Phase = .lobby
+    @Published var board = TVBoard()
+    @Published var screens: [UUID: PlayerScreen] = [:]
+    @Published var scores: [UUID: Int] = [:]
+    @Published var meter = 0
+    @Published var meterGoal = 10
+    @Published var current: GameKind?
+    @Published var round = 0
+    @Published var roundOpen = false
+    @Published var memento: Memento?
     @Published var code = String(Int.random(in: 1000...9999))
-    @Published private(set) var reactions: [Reaction] = []
+    @Published var reactions: [Reaction] = []
     /// True from the moment the host opens a game until they end it. The game keeps running if the host screen is minimized.
     @Published var hosting = false
-    @Published private(set) var awards: [String] = []
+    @Published var awards: [String] = []
 
     /// Called when a right answer should count as that person's review of the verse.
     var onCredit: ((Player, String) -> Void)?
 
-    private var gameIndex = 0
-    private var verseIndex = 0
-    private var streak: [UUID: Int] = [:]
-    private var credited = Set<String>()
-    private var answers: [UUID: Answer] = [:]
-    private var responders: [UUID] = []
-    private var roundStart = Date()
-    private var hidden: [Int] = []
-    private var target = ""
-    private var choicesFor: [UUID: [String]] = [:]
-    private var tilesFor: [UUID: [String]] = [:]
-    private var correctRef = ""
-    private var discussOrder: [Player] = []
-    private var sawPoints = false, sawMeter = false
+    var gameIndex = 0
+    var verseIndex = 0
+    var streak: [UUID: Int] = [:]
+    var credited = Set<String>()
+    var answers: [UUID: Answer] = [:]
+    var responders: [UUID] = []
+    var roundStart = Date()
+    var hidden: [Int] = []
+    var target = ""
+    var choicesFor: [UUID: [String]] = [:]
+    var tilesFor: [UUID: [String]] = [:]
+    var correctRef = ""
+    var discussOrder: [Player] = []
+    var sawPoints = false, sawMeter = false
 
     // Party games
     enum Stage { case write, vote }
-    private var stage: Stage = .write
-    private var isFake = true
-    private var realPhrase = ""
-    private var entries: [UUID: String] = [:]
-    private var optionList: [(text: String, owners: [UUID], real: Bool)] = []
-    private var voteMap: [UUID: [Int]] = [:]
-    private var votes: [UUID: Int] = [:]
-    private var fooled: [UUID: Int] = [:]
-    private var duelQueue: [Player] = []
-    private var king: Player?
-    private var kingRun = 0
-    private var duelPair: [Player] = []
-    private var duelTimes: [UUID: Double] = [:]
-    private var duelWinner: UUID?
-    private var duelWins: [UUID: Int] = [:]
-    private var team: [UUID: Int] = [:]
-    private var teamCorrect: [Int: Int] = [:]
-    private var targetFor: [UUID: String] = [:]
-    private var lwOrder: [UUID] = []
-    private var lwOut: Set<UUID> = []
-    private var lwTurn = 0
-    private var lwWord = 0
-    private var lwLap = 1
-    private var lwStep = UUID()
-    private var lwSurvived: [UUID: Int] = [:]
-    private var clockCount: [UUID: Int] = [:]
-    private var clockTarget: [UUID: String] = [:]
-    private var clockChoices: [UUID: [String]] = [:]
-    private var roundToken = UUID()
-    private var tally: [UUID: (right: Int, wrong: Int)] = [:]
-    private var verseTally: [String: [Int]] = [:]
-    private var gameLog: [GameSession.Played] = []
-    private var gameSnapshot: [UUID: Int] = [:]
-    private var playedRefs: [String] = []
+    var stage: Stage = .write
+    var isFake = true
+    var realPhrase = ""
+    var entries: [UUID: String] = [:]
+    var optionList: [(text: String, owners: [UUID], real: Bool)] = []
+    var voteMap: [UUID: [Int]] = [:]
+    var votes: [UUID: Int] = [:]
+    var fooled: [UUID: Int] = [:]
+    var duelQueue: [Player] = []
+    var king: Player?
+    var kingRun = 0
+    var duelPair: [Player] = []
+    var duelTimes: [UUID: Double] = [:]
+    var duelWinner: UUID?
+    var duelWins: [UUID: Int] = [:]
+    var team: [UUID: Int] = [:]
+    var teamCorrect: [Int: Int] = [:]
+    var targetFor: [UUID: String] = [:]
+    var lwOrder: [UUID] = []
+    var lwOut: Set<UUID> = []
+    var lwTurn = 0
+    var lwWord = 0
+    var lwLap = 1
+    var lwStep = UUID()
+    var lwSurvived: [UUID: Int] = [:]
+    var clockCount: [UUID: Int] = [:]
+    var clockTarget: [UUID: String] = [:]
+    var clockChoices: [UUID: [String]] = [:]
+    var roundToken = UUID()
+    var tally: [UUID: (right: Int, wrong: Int)] = [:]
+    var verseTally: [String: [Int]] = [:]
+    var gameLog: [GameSession.Played] = []
+    var gameSnapshot: [UUID: Int] = [:]
+    var playedRefs: [String] = []
+    // More games
+    var fkFaker: UUID?
+    var fkStage = 0
+    var fkWords: [UUID: String] = [:]
+    var fkVotes: [UUID: UUID] = [:]
+    var fkChoices: [String] = []
+    var fkCaught = false
+    var fkGuessed: Bool?
+    var bankUsed: [String: Set<Int>] = [:]
+    var drawings: [UUID: Data] = [:]
+    var drawAssign: [UUID: GameVerse] = [:]
+    var drawOrder: [UUID] = []
+    var drawIndex = 0
+    var drawStage = 0
+    var drawChoices: [String] = []
+    var drawGuessed: [UUID: Int] = [:]
+    var nsGiver: UUID?
+    var nsStage = 0
+    var nsChoices: [String] = []
+    var nsGuessed: [UUID: Int] = [:]
+    var arkLives: [UUID: Int] = [:]
+    var arkChoices: [String] = []
+    var arkAnswer = 0
+    var arkGiven: [UUID: Int] = [:]
+    var brPool: [GameVerse] = []
+    var brNext: [GameVerse] = []
+    var brPair: [GameVerse] = []
+    var brVotes: [UUID: Int] = [:]
+    var talkPresenter: UUID?
+    var talkStage = 0
+    var talkRatings: [UUID: Int] = [:]
+    var talkSlides: [String] = []
+    var talkToken = UUID()
     static let faces = ["🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐯", "🐧", "🦉", "🐢", "🦋", "🐬"]
 
     var verse: GameVerse { verses[min(verseIndex, max(0, verses.count - 1))] }
@@ -142,7 +175,7 @@ final class GameEngine: ObservableObject {
 
     func end() { reset() }
 
-    private func advanceGame() {
+    func advanceGame() {
         gameIndex += 1
         guard gameIndex < plan.count else { wrap(); return }
         current = plan[gameIndex]; round = 0; hidden = []; gameSnapshot = scores
@@ -156,7 +189,7 @@ final class GameEngine: ObservableObject {
         nextRound()
     }
 
-    private func rank(_ l: ReadingLevel) -> Int { l == .listener ? 0 : l == .learning ? 1 : 2 }
+    func rank(_ l: ReadingLevel) -> Int { l == .listener ? 0 : l == .learning ? 1 : 2 }
 
     func roundsFor(_ g: GameKind) -> Int {
         switch g {
@@ -173,10 +206,11 @@ final class GameEngine: ObservableObject {
         case .coverMe: players.count >= g.minPlayers ? 3 : 0
         case .lastWord: players.count >= g.minPlayers ? 1 : 0
         case .beatClock: 1
+        default: roundsForMore(g)
         }
     }
 
-    private func nextRound() {
+    func nextRound() {
         guard let g = current else { return }
         round += 1
         if round > roundsFor(g) { finishGame(); return }
@@ -198,10 +232,11 @@ final class GameEngine: ObservableObject {
         case .coverMe: setupCover()
         case .lastWord: setupLastWord()
         case .beatClock: setupClock()
+        default: setupMore(g)
         }
     }
 
-    private func finishGame() {
+    func finishGame() {
         roundOpen = false
         if let g = current, g != .discuss, roundsFor(g) > 0 {
             var diff: [String: Int] = [:]
@@ -216,7 +251,7 @@ final class GameEngine: ObservableObject {
         } else { advanceGame() }
     }
 
-    private func wrap() {
+    func wrap() {
         phase = .wrap; roundOpen = false; current = nil; awards = makeAwards()
         if !gameLog.isEmpty {
             let people = players.map { p in
@@ -241,7 +276,8 @@ final class GameEngine: ObservableObject {
     func submit(_ a: Answer) {
         if roundOpen, let g = current {
             switch g {
-            case .fakeVerse, .remix: submitWrite(a, game: g); return
+            case .fakeVerse, .remix, .quip, .archaic, .fakeFact: submitWrite(a, game: g); return
+            case .findFaker, .drawVerse, .noSay, .ark, .bracket, .talk: submitMore(a, g); return
             case .lastWord: submitLast(a); return
             case .beatClock: submitClock(a); return
             default: break
@@ -264,7 +300,7 @@ final class GameEngine: ObservableObject {
         if answers.count >= responders.count { reveal() }
     }
 
-    private func evaluate(_ a: Answer, for p: Player, game: GameKind) -> Bool {
+    func evaluate(_ a: Answer, for p: Player, game: GameKind) -> Bool {
         switch game {
         case .blankOut:
             if let i = a.index, let c = choicesFor[p.id], c.indices.contains(i) { return norm(c[i]) == norm(target) }
@@ -287,11 +323,11 @@ final class GameEngine: ObservableObject {
             if let i = a.index, let c = choicesFor[p.id], c.indices.contains(i) { return norm(c[i]) == norm(want) }
             if let t = a.text { return norm(t) == norm(want) }
             return false
-        case .fakeVerse, .remix, .lastWord, .beatClock: return false
+        default: return false
         }
     }
 
-    private func award(_ ok: Bool, _ p: Player) {
+    func award(_ ok: Bool, _ p: Player) {
         note(p.id, ok: ok)
         guard ok else { streak[p.id] = 0; GameSounds.play(.wrong); return }
         GameSounds.play(.right)
@@ -303,13 +339,13 @@ final class GameEngine: ObservableObject {
         credit(p)
     }
 
-    private func credit(_ p: Player) {
+    func credit(_ p: Player) {
         guard current != .chain else { return }
         let key = "\(p.id)|\(verse.id)"
         if credited.insert(key).inserted { onCredit?(p, verse.id) }
     }
 
-    private func answerText(for g: GameKind) -> String {
+    func answerText(for g: GameKind) -> String {
         switch g {
         case .blankOut: targetShown
         case .whereIsIt: correctRef
@@ -320,7 +356,8 @@ final class GameEngine: ObservableObject {
 
     func reveal() {
         guard roundOpen else { return }
-        if (current == .fakeVerse || current == .remix) && stage == .write { beginVote(); return }
+        if let g = current, advanceStage(g) { return }
+        if (current?.isWriteGame ?? false) && stage == .write { beginVote(); return }
         roundOpen = false
         board.reveal = true
         if let g = current {
@@ -334,11 +371,12 @@ final class GameEngine: ObservableObject {
                 let parts = chunkParts(words(verse.text), count: max(2, min(6, words(verse.text).count / 4)))
                 board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: partIndex(of: $0.offset, parts: parts) <= round - 1 ? .done : .shown) }
             case .discuss: break
-            case .fakeVerse, .remix: revealVotes()
+            case .fakeVerse, .remix, .quip, .archaic, .fakeFact: revealVotes()
             case .duel: revealDuel()
             case .coverMe: revealCover()
             case .lastWord: revealLast()
             case .beatClock: revealClock()
+            default: revealMore(g)
             }
         }
         GameSounds.play(.reveal)
@@ -351,17 +389,17 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func creditAll(_ p: Player) {
+    func creditAll(_ p: Player) {
         let key = "\(p.id)|\(verse.id)"
         if credited.insert(key).inserted { onCredit?(p, verse.id) }
     }
 
     // MARK: Questions
 
-    private var hiddenTargets: Set<Int> = []
-    private var targetShown = ""
+    var hiddenTargets: Set<Int> = []
+    var targetShown = ""
 
-    private func setupBlank() {
+    func setupBlank() {
         let w = words(verse.text)
         // Two-word blanks only when everyone can type their answer.
         let pairs = players.allSatisfy { $0.level == .reader }
@@ -385,7 +423,7 @@ final class GameEngine: ObservableObject {
     }
 
     /// Word Scramble: every word is its own tile. A few words at a time, a new stretch of the verse each round.
-    private func setupWordScramble() {
+    func setupWordScramble() {
         let w = words(verse.text)
         let stretch = 7
         let start = min(max(0, (round - 1) * stretch), max(0, w.count - 1))
@@ -405,7 +443,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func setupScramble() {
+    func setupScramble() {
         if current == .wordScramble { setupWordScramble(); return }
         let w = words(verse.text)
         let readerN = min(6, max(2, min(5, w.count / 3)) + round - 1)
@@ -422,9 +460,9 @@ final class GameEngine: ObservableObject {
             screens[p.id] = PlayerScreen(mode: .order, title: "Scramble", prompt: "Tap the pieces in order.", tiles: shuffled, speak: parts.joined(separator: " "))
         }
     }
-    private var perPlayerParts: [UUID: [String]] = [:]
+    var perPlayerParts: [UUID: [String]] = [:]
 
-    private func setupWhere() {
+    func setupWhere() {
         let v = verses[(round - 1) % verses.count]
         verseIndex = (round - 1) % verses.count
         correctRef = v.ref
@@ -441,7 +479,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func setupChain() {
+    func setupChain() {
         let w = words(verse.text)
         let parts = chunkParts(w, count: max(2, min(6, w.count / 4)))
         let step = min(round - 1, parts.count - 1)
@@ -458,7 +496,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func setupSay() {
+    func setupSay() {
         let speaker = players[(round - 1) % players.count]
         responders = [speaker.id]
         board.speaker = speaker.id
@@ -475,7 +513,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func setupDiscuss() {
+    func setupDiscuss() {
         let w = words(verse.text)
         let word = eligible(w).randomElement().map { core(w[$0]) } ?? "this"
         let prompts = [
@@ -507,7 +545,7 @@ final class GameEngine: ObservableObject {
     }
 
     /// Counts one right or wrong answer for the game history.
-    private func note(_ id: UUID, ok: Bool) {
+    func note(_ id: UUID, ok: Bool) {
         var t = tally[id] ?? (0, 0)
         if ok { t.right += 1 } else { t.wrong += 1 }
         tally[id] = t
@@ -526,7 +564,7 @@ final class GameEngine: ObservableObject {
                 scores: scores, showsMeter: mode.showsMeter, meter: meter, meterGoal: meterGoal,
                 verseRef: verses.isEmpty ? "" : verse.ref, verseText: verses.isEmpty ? "" : verse.text,
                 showsMeterAtWrap: showsMeterAtWrap, showsScoresAtWrap: showsScoresAtWrap, awards: awards, board: board,
-                menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0), category: $0.category.title, categoryIcon: $0.category.icon) } : [],
+                menu: phase == .lobby ? GameKind.allCases.map { TVGame(id: $0.rawValue, title: $0.title, blurb: $0.blurb, icon: $0.icon, minPlayers: $0.minPlayers, picked: plan.contains($0), category: $0.category.title, categoryIcon: $0.category.icon, rules: $0.rules, facts: $0.facts) } : [],
 
                 verseMenu: phase == .lobby ? verseMenu : [],
                 seats: phase == .lobby ? roster.map { TVSeat(id: $0.id.uuidString, label: label($0), onPhone: $0.peer == nil ? "" : ($0.peer!.split(separator: "·").first.map(String.init) ?? ""), playing: !sitOut.contains($0.id)) } : [],
@@ -535,7 +573,7 @@ final class GameEngine: ObservableObject {
     }
 
     func label(_ p: Player) -> String { p.emoji.isEmpty ? p.name : "\(p.emoji) \(p.name)" }
-    private func name(_ id: UUID) -> String { players.first { $0.id == id }.map(label) ?? "" }
+    func name(_ id: UUID) -> String { players.first { $0.id == id }.map(label) ?? "" }
 
     /// What the host's Next button says right now.
     var nextLabel: String {
@@ -544,7 +582,8 @@ final class GameEngine: ObservableObject {
         case .play:
             guard roundOpen else { return "Next" }
             switch current {
-            case .fakeVerse, .remix: return stage == .write ? "Show the choices" : "Reveal"
+            case .fakeVerse, .remix, .quip, .archaic, .fakeFact: return stage == .write ? "Show the choices" : "Reveal"
+            case .findFaker, .drawVerse, .talk: return "Skip ahead"
             case .lastWord, .beatClock: return "End round"
             default: return "Reveal"
             }
@@ -552,18 +591,18 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func setBoardVerse(hide: Set<Int>, glow: Set<Int> = []) {
+    func setBoardVerse(hide: Set<Int>, glow: Set<Int> = []) {
         board.words = words(verse.text).enumerated().map { TVWord(text: $0.element, state: glow.contains($0.offset) ? .glow : (hide.contains($0.offset) ? .hidden : .shown)) }
     }
 
-    private func trimPunct(_ s: String) -> String { s.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"“”‘’()[]— ")) }
+    func trimPunct(_ s: String) -> String { s.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"“”‘’()[]— ")) }
 
     // MARK: Fake Verse and Say It Your Way
 
-    private static let styles = ["a text message to a friend", "a movie trailer voice-over", "a weather forecast", "advice from a grandparent",
+    static let styles = ["a text message to a friend", "a movie trailer voice-over", "a weather forecast", "advice from a grandparent",
                                  "a sports commentator", "a news headline", "a bedtime story opener", "a motivational coach", "a cooking show host"]
 
-    private func setupWrite(_ g: GameKind) {
+    func setupWrite(_ g: GameKind) {
         isFake = g == .fakeVerse
         stage = .write; entries = [:]; optionList = []; votes = [:]; voteMap = [:]
         let v = verses[(round - 1) % verses.count]
@@ -599,12 +638,12 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func submitWrite(_ a: Answer, game g: GameKind) {
+    func submitWrite(_ a: Answer, game g: GameKind) {
         guard responders.contains(a.player), let p = players.first(where: { $0.id == a.player }) else { return }
         if stage == .write {
             guard var t = a.text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty, entries[p.id] == nil else { return }
-            t = String(t.prefix(g == .fakeVerse ? 60 : 140))
-            if g == .fakeVerse, norm(t) == norm(realPhrase) {
+            t = String(t.prefix(writeLimit))
+            if g != .quip, g != .remix, norm(t) == norm(realPhrase) {
                 screens[p.id]?.prompt = "That's too close to the real one. Write a different fake."
                 return
             }
@@ -621,7 +660,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func beginVote() {
+    func beginVote() {
         // A fake that matches another fake is one choice with two authors.
         var list: [(text: String, owners: [UUID], real: Bool)] = []
         if isFake { list.append((realPhrase, [], true)) }
@@ -633,18 +672,18 @@ final class GameEngine: ObservableObject {
         optionList = list.shuffled()
         stage = .vote; votes = [:]; voteMap = [:]; answers = [:]; board.answered = []
         board.options = optionList.map { TVOption(text: $0.text) }
-        board.headline = isFake ? "Which one is real?" : "Which one is the best?"
+        board.headline = voteHeadline
         board.detail = "Vote on your phone"
         GameSounds.play(.reveal)
         for p in players {
             let ids = optionList.indices.filter { !optionList[$0].owners.contains(p.id) }
             voteMap[p.id] = ids
-            screens[p.id] = PlayerScreen(mode: .choose, title: isFake ? "Which is real?" : "Vote for the best", prompt: isFake ? "Pick the real words from the verse." : "You can't vote for your own.",
+            screens[p.id] = PlayerScreen(mode: .choose, title: isFake ? "Which is real?" : "Vote for the best", prompt: votePrompt,
                                          choices: ids.map { optionList[$0].text })
         }
     }
 
-    private func revealVotes() {
+    func revealVotes() {
         var tally: [Int: Int] = [:]
         for (_, o) in votes { tally[o, default: 0] += 1 }
         var gain: [UUID: Int] = [:]
@@ -678,7 +717,7 @@ final class GameEngine: ObservableObject {
 
     // MARK: Verse Duel
 
-    private func setupDuel() {
+    func setupDuel() {
         verseIndex = (round - 1) % verses.count
         guard !duelQueue.isEmpty else { return }
         let challenger = duelQueue[round % duelQueue.count == 0 ? 1 : round % duelQueue.count]
@@ -706,7 +745,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func revealDuel() {
+    func revealDuel() {
         board.words = words(verse.text).map { TVWord(text: $0, state: .done) }
         board.rows = duelPair.map { p in
             let t = duelTimes[p.id].map { String(format: "%.1f s", $0) } ?? "no answer"
@@ -729,7 +768,7 @@ final class GameEngine: ObservableObject {
 
     // MARK: Cover Me
 
-    private func setupCover() {
+    func setupCover() {
         verseIndex = (round - 1) % verses.count
         let w = words(verse.text)
         let pool = eligible(w).shuffled()
@@ -760,9 +799,9 @@ final class GameEngine: ObservableObject {
         updateCoverRows()
     }
 
-    private func teamName(_ t: Int) -> String { Set(team.values).count > 1 ? (t == 0 ? "Gold team" : "Blue team") : "The family" }
+    func teamName(_ t: Int) -> String { Set(team.values).count > 1 ? (t == 0 ? "Gold team" : "Blue team") : "The family" }
 
-    private func updateCoverRows() {
+    func updateCoverRows() {
         board.rows = Set(team.values).sorted().map { t in
             let size = players.filter { team[$0.id] == t }.count
             let got = teamCorrect[t] ?? 0
@@ -770,7 +809,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func revealCover() {
+    func revealCover() {
         let teams = Set(team.values).sorted()
         updateCoverRows()
         let best = teams.map { teamCorrect[$0] ?? 0 }.max() ?? 0
@@ -794,20 +833,20 @@ final class GameEngine: ObservableObject {
 
     // MARK: Last Word Standing
 
-    private func lwWordsOK() -> [String] { words(verse.text) }
+    func lwWordsOK() -> [String] { words(verse.text) }
 
-    private func setupLastWord() {
+    func setupLastWord() {
         lwOrder = players.shuffled().map(\.id); lwOut = []; lwTurn = 0; lwWord = 0; lwLap = 1
         lwSurvived = [:]
         board.headline = ""; board.detail = ""
         lwAsk()
     }
 
-    private func lwAlive() -> [UUID] { lwOrder.filter { !lwOut.contains($0) } }
+    func lwAlive() -> [UUID] { lwOrder.filter { !lwOut.contains($0) } }
 
-    private func lwSeconds(_ l: ReadingLevel) -> Double { l == .reader ? 15 : l == .learning ? 20 : 25 }
+    func lwSeconds(_ l: ReadingLevel) -> Double { l == .reader ? 15 : l == .learning ? 20 : 25 }
 
-    private func lwAsk() {
+    func lwAsk() {
         let alive = lwAlive()
         let w = words(verse.text)
         guard alive.count > 1 || (players.count == 1 && !alive.isEmpty), lwWord < w.count else { reveal(); return }
@@ -850,7 +889,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func submitLast(_ a: Answer) {
+    func submitLast(_ a: Answer) {
         guard responders.contains(a.player), answers[a.player] == nil, let p = players.first(where: { $0.id == a.player }) else { return }
         answers[p.id] = a
         let w = words(verse.text)
@@ -871,7 +910,7 @@ final class GameEngine: ObservableObject {
         } else { lwMiss(p.id, timedOut: false) }
     }
 
-    private func lwMiss(_ id: UUID, timedOut: Bool) {
+    func lwMiss(_ id: UUID, timedOut: Bool) {
         note(id, ok: false)
         streak[id] = 0; GameSounds.play(.wrong)
         let alive = lwAlive()
@@ -886,7 +925,7 @@ final class GameEngine: ObservableObject {
         lwAsk()
     }
 
-    private func revealLast() {
+    func revealLast() {
         lwStep = UUID()
         let w = words(verse.text)
         board.words = w.map { TVWord(text: $0, state: .done) }
@@ -905,9 +944,9 @@ final class GameEngine: ObservableObject {
 
     // MARK: Beat the Clock
 
-    private static let clockSeconds = 60.0
+    static let clockSeconds = 60.0
 
-    private func setupClock() {
+    func setupClock() {
         clockCount = [:]; clockTarget = [:]; clockChoices = [:]
         let token = roundToken
         board.deadline = Date().addingTimeInterval(Self.clockSeconds)
@@ -924,7 +963,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func clockAsk(_ p: Player, note: String? = nil, good: Bool? = nil) {
+    func clockAsk(_ p: Player, note: String? = nil, good: Bool? = nil) {
         let v = verses.randomElement() ?? verse
         let w = words(v.text)
         guard let unit = blankUnit(w, excluding: [], allowPair: false, singleStopRate: 0.1), let t = unit.first else { return }
@@ -936,14 +975,14 @@ final class GameEngine: ObservableObject {
         screens[p.id] = PlayerScreen(mode: .choose, title: "\(clockCount[p.id] ?? 0) so far", prompt: v.ref, passage: blanked, choices: all, feedback: note, good: good, score: nil)
     }
 
-    private func updateClockRows() {
+    func updateClockRows() {
         let best = max(5, clockCount.values.max() ?? 0)
         board.rows = players.sorted { (clockCount[$0.id] ?? 0) > (clockCount[$1.id] ?? 0) }.map { p in
             TVRow(label: label(p), detail: "\(clockCount[p.id] ?? 0)", fraction: Double(clockCount[p.id] ?? 0) / Double(best), state: .active)
         }
     }
 
-    private func submitClock(_ a: Answer) {
+    func submitClock(_ a: Answer) {
         guard let p = players.first(where: { $0.id == a.player }), let c = clockChoices[p.id], let i = a.index, c.indices.contains(i) else { return }
         let hit = norm(c[i]) == norm(clockTarget[p.id] ?? "")
         note(p.id, ok: hit)
@@ -957,7 +996,7 @@ final class GameEngine: ObservableObject {
         }
     }
 
-    private func revealClock() {
+    func revealClock() {
         board.deadline = nil
         updateClockRows()
         let ranked = players.sorted { (clockCount[$0.id] ?? 0) > (clockCount[$1.id] ?? 0) }
@@ -968,7 +1007,7 @@ final class GameEngine: ObservableObject {
     }
 
     /// Short awards for the end of the night, drawn from what actually happened.
-    private func makeAwards() -> [String] {
+    func makeAwards() -> [String] {
         var out: [String] = []
         if let (id, n) = fooled.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): best faker, fooled \(n)") }
         if let (id, n) = duelWins.max(by: { $0.value < $1.value }), n > 0 { out.append("\(name(id)): duel champion, \(n) \(n == 1 ? "win" : "wins")") }
@@ -996,20 +1035,20 @@ final class GameEngine: ObservableObject {
     // MARK: Text helpers
 
     func words(_ s: String) -> [String] { s.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init) }
-    private func core(_ w: String) -> String { w.lowercased().filter { $0.isLetter || $0 == "'" || $0 == "’" } }
-    private func norm(_ s: String) -> String { core(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    func core(_ w: String) -> String { w.lowercased().filter { $0.isLetter || $0 == "'" || $0 == "’" } }
+    func norm(_ s: String) -> String { core(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
     /// Little words that carry little meaning ("the", "of", "unto", "thou"). They are blanked rarely, and then with a neighbour.
-    private static let stop: Set<String> = [
+    static let stop: Set<String> = [
         "a", "an", "the", "and", "or", "but", "nor", "of", "to", "in", "on", "at", "by", "for", "with", "from", "as", "is", "are", "was", "were",
         "be", "been", "am", "it", "its", "he", "him", "his", "she", "her", "they", "them", "their", "we", "us", "our", "you", "your", "i", "me", "my",
         "that", "this", "these", "those", "which", "who", "whom", "whose", "what", "not", "no", "so", "if", "then", "than", "do", "did", "does",
         "have", "has", "had", "will", "would", "shall", "should", "can", "could", "may", "might", "must", "all", "any", "there", "here", "when",
         "where", "how", "also", "into", "unto", "upon", "thou", "thee", "thy", "thine", "ye", "hath", "hast", "doth", "dost", "art", "wilt", "shalt",
         "saith", "yea", "nay", "let", "out", "up", "about", "over", "after", "before", "because", "even", "yet", "own"]
-    private func isStop(_ w: String) -> Bool { Self.stop.contains(core(w)) }
+    func isStop(_ w: String) -> Bool { Self.stop.contains(core(w)) }
 
     /// Words worth asking about: not a stop word, at least three letters. Falls back to longer words if a verse has almost none.
-    private func eligible(_ w: [String]) -> [Int] {
+    func eligible(_ w: [String]) -> [Int] {
         let content = w.indices.filter { !isStop(w[$0]) && core(w[$0]).count >= 3 }
         return content.count >= 2 ? content : w.indices.filter { core(w[$0]).count >= 4 }
     }
@@ -1017,7 +1056,7 @@ final class GameEngine: ObservableObject {
     /// The word or words to blank next. Meaningful words come first. A stop word is blanked now and then, and only together with the word
     /// next to it, and a meaningful word sometimes takes a neighbouring stop word along. `singleStopRate` lets quick games blank a lone
     /// stop word occasionally instead.
-    private func blankUnit(_ w: [String], excluding: Set<Int>, allowPair: Bool, singleStopRate: Double = 0) -> [Int]? {
+    func blankUnit(_ w: [String], excluding: Set<Int>, allowPair: Bool, singleStopRate: Double = 0) -> [Int]? {
         let free = w.indices.filter { !excluding.contains($0) && !core(w[$0]).isEmpty }
         let good = Set(eligible(w))
         let content = free.filter { good.contains($0) }
@@ -1040,7 +1079,7 @@ final class GameEngine: ObservableObject {
     }
 
     /// Wrong choices that look like the right one: little words for a little word, meaningful words for a meaningful word.
-    private func distractors(for target: String, in w: [String], count: Int, fillers: [String] = ["love", "faith", "light", "grace", "truth", "peace", "heart", "word"]) -> [String] {
+    func distractors(for target: String, in w: [String], count: Int, fillers: [String] = ["love", "faith", "light", "grace", "truth", "peace", "heart", "word"]) -> [String] {
         let wantStop = Self.stop.contains(target)
         var pool = Array(Set(w.map(core).filter { $0 != target && !$0.isEmpty && Self.stop.contains($0) == wantStop && ($0.count >= 3 || wantStop) })).shuffled()
         let fill = wantStop ? ["and", "the", "unto", "with", "that", "for", "not", "but"] : fillers
@@ -1049,7 +1088,7 @@ final class GameEngine: ObservableObject {
     }
 
     /// The verse with the hidden words shown as blanks. The word group being asked about is one box.
-    private func blanked(_ w: [String], hidden: Set<Int>, asking unit: Set<Int>) -> String {
+    func blanked(_ w: [String], hidden: Set<Int>, asking unit: Set<Int>) -> String {
         var out: [String] = []
         for i in w.indices {
             if unit.contains(i) { if i == unit.min() { out.append("[ " + Array(repeating: "____", count: unit.count).joined(separator: " ") + " ]") } }
@@ -1064,7 +1103,7 @@ final class GameEngine: ObservableObject {
         return (0..<n).map { i in Array(w[Int(Double(i) * size)..<Int(Double(i + 1) * size)]) }.filter { !$0.isEmpty }
     }
 
-    private func partIndex(of word: Int, parts: [[String]]) -> Int {
+    func partIndex(of word: Int, parts: [[String]]) -> Int {
         var start = 0
         for (i, p) in parts.enumerated() { if word < start + p.count { return i }; start += p.count }
         return parts.count - 1
@@ -1074,7 +1113,8 @@ final class GameEngine: ObservableObject {
 
     /// The right answer for a player in the current round. Used only by the self-test.
     func debugCorrect(for p: Player) -> Answer? {
-        guard roundOpen, responders.contains(p.id), let g = current else { return nil }
+        guard roundOpen, responders.contains(p.id) || (current?.isMore ?? false), let g = current else { return nil }
+        if g.isMore { return debugMore(p, g) }
         if g == .fakeVerse || g == .remix {
             if stage == .write { return entries[p.id] == nil ? Answer(player: p.id, text: g == .fakeVerse ? "a surely fake phrase \(p.name)" : "my funny version \(p.name)") : nil }
             guard votes[p.id] == nil, let map = voteMap[p.id] else { return nil }
@@ -1112,6 +1152,7 @@ final class GameEngine: ObservableObject {
         case .beatClock:
             if let c = clockChoices[p.id], let i = c.firstIndex(where: { norm($0) == norm(clockTarget[p.id] ?? "") }) { return Answer(player: p.id, index: i) }
             return nil
+        default: return nil
         }
     }
 

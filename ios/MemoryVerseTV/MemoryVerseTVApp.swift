@@ -82,11 +82,14 @@ extension TVHome {
         var s = TVState(phase: .lobby, code: "4821", players: ["🦊 Josh", "🐼 Ava", "🦁 Sam"].map { TVPlayer(id: UUID(), name: $0, label: $0) })
         let cat: [String: (String, String)] = ["blankOut": ("Fill the Blanks", "text.badge.minus"), "beatClock": ("Fill the Blanks", "text.badge.minus"), "lastWord": ("Fill the Blanks", "text.badge.minus"),
             "scramble": ("Put It in Order", "arrow.up.arrow.down"), "wordScramble": ("Put It in Order", "arrow.up.arrow.down"), "whereIsIt": ("Know Where It Is", "magnifyingglass"),
-            "fakeVerse": ("Bluff & Laugh", "theatermasks"), "remix": ("Bluff & Laugh", "theatermasks")]
-        let order = ["blankOut", "beatClock", "lastWord", "scramble", "wordScramble", "whereIsIt", "fakeVerse", "remix", "chain", "coverMe", "duel", "sayIt", "discuss"]
-        let byID = Dictionary(uniqueKeysWithValues: (kinds + [("wordScramble", "Word Scramble", "Every word is its own tile. Put the words back in order.", "textformat.abc", 1)]).map { ($0.0, $0) })
+            "fakeVerse": ("Bluff & Laugh", "theatermasks"), "remix": ("Bluff & Laugh", "theatermasks"), "findFaker": ("Bluff & Laugh", "theatermasks"), "drawVerse": ("Bluff & Laugh", "theatermasks")]
+        let order = ["blankOut", "beatClock", "lastWord", "scramble", "wordScramble", "whereIsIt", "fakeVerse", "remix", "findFaker", "drawVerse", "chain", "coverMe", "duel", "sayIt", "discuss"]
+        let byID = Dictionary(uniqueKeysWithValues: (kinds + [("wordScramble", "Word Scramble", "Every word is its own tile. Put the words back in order.", "textformat.abc", 1),
+            ("findFaker", "Find the Faker", "Everyone but one person sees the verse. Add a word, then find the faker.", "person.fill.questionmark", 3),
+            ("drawVerse", "Draw the Verse", "Draw a verse with no words. Can the others tell which verse it is?", "scribble", 3)]).map { ($0.0, $0) })
         s.menu = order.enumerated().compactMap { i, id in byID[id].map { k in
-            TVGame(id: k.0, title: k.1, blurb: k.2, icon: k.3, minPlayers: k.4, picked: [0, 2, 6, 11].contains(i), category: cat[id]?.0 ?? "Together & Face-off", categoryIcon: cat[id]?.1 ?? "person.3") } }
+            TVGame(id: k.0, title: k.1, blurb: k.2, icon: k.3, minPlayers: k.4, picked: [0, 2, 6, 11].contains(i), category: cat[id]?.0 ?? "Together & Face-off", categoryIcon: cat[id]?.1 ?? "person.3",
+                   rules: ["Sample rule one for \(k.1).", "Sample rule two: everyone answers on their own phone.", "Fastest correct answer scores most."], facts: "\(k.4)–8 players · about 5 minutes") } }
         s.verseMenu = [TVVerse(id: "a", ref: "Psalms 23:1", preview: "The LORD is my shepherd; I shall not want.", owner: "", picked: true),
                        TVVerse(id: "b", ref: "John 3:16", preview: "For God so loved the world, that he gave his only begotten Son…", owner: "Ava", picked: true),
                        TVVerse(id: "c", ref: "Proverbs 3:5", preview: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.", owner: "Sam", picked: false)]
@@ -105,6 +108,7 @@ struct TVLobby: View {
     @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : .games)
     enum Tab { case games, verses, players }
     @State private var category = ""
+    @State private var lastGame = ""
     /// The menu groups, in the order the phone sent the games.
     private var categories: [(title: String, icon: String)] {
         var seen = Set<String>(), out: [(String, String)] = []
@@ -113,10 +117,10 @@ struct TVLobby: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Pick tonight’s games").font(.custom("SortsMillGoudy-Regular", fixedSize: 70)).foregroundStyle(text)
+                    Text("Pick tonight’s games").font(.custom("SortsMillGoudy-Regular", fixedSize: 56)).foregroundStyle(text)
                     Text(state.players.isEmpty ? "Others join from MemoryVerse › Family › Join a game, code \(state.code)" : state.players.map(\.label).joined(separator: "   "))
                         .font(.system(size: 30)).foregroundStyle(state.players.isEmpty ? dim : gold)
                 }
@@ -150,11 +154,14 @@ struct TVLobby: View {
                         }.buttonStyle(MenuCardStyle()).focused($focused, equals: "cat-\(c.title)")
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
-                    ForEach(state.menu.filter { $0.category == (category.isEmpty ? (cats.first?.title ?? "") : category) }) { g in
-                        Button { receiver.toggle(g.id) } label: { card(g) }
-                            .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
+                HStack(alignment: .top, spacing: 40) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 2), spacing: 24) {
+                        ForEach(state.menu.filter { $0.category == (category.isEmpty ? (cats.first?.title ?? "") : category) }) { g in
+                            Button { receiver.toggle(g.id) } label: { card(g) }
+                                .buttonStyle(MenuCardStyle()).focused($focused, equals: g.id)
+                        }
                     }
+                    if let g = state.menu.first(where: { $0.id == (focused ?? lastGame) }) ?? state.menu.first(where: { $0.id == lastGame }) { detail(g) }
                 }
             case .verses:
                 if state.verseMenu.isEmpty { Text("No verses yet. Add verses in the Library on the phone, or ask players to share theirs.").font(.system(size: 30)).foregroundStyle(dim) }
@@ -176,9 +183,35 @@ struct TVLobby: View {
             Spacer(minLength: 0)
             Text("Move with the remote. Press the middle button to add or remove a game, verse or player, then choose Start.").font(.system(size: 26)).foregroundStyle(dim)
         }
-        .padding(.horizontal, 90).padding(.vertical, 50)
+        .padding(.horizontal, 90).padding(.vertical, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { focused = state.menu.first?.id; category = categories.first?.title ?? "" }
+        .onChange(of: focused) { _, f in if let f, state.menu.contains(where: { $0.id == f }) { lastGame = f } }
+        .onAppear { focused = state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
+    }
+
+    /// The rules and a picture of the game, shown beside the menu while a game is highlighted.
+    private func detail(_ g: TVGame) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Image(systemName: g.icon).font(.system(size: 36)).foregroundStyle(gold)
+                Text(g.title).font(.custom("SortsMillGoudy-Regular", fixedSize: 46)).foregroundStyle(text)
+            }
+            Text(g.facts).font(.system(size: 26, weight: .semibold)).foregroundStyle(gold)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(g.rules.enumerated()), id: \.offset) { i, r in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i + 1)").font(.system(size: 24, weight: .bold)).foregroundStyle(gold).frame(width: 26)
+                        Text(r).font(.system(size: 26)).foregroundStyle(text).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Text("How it looks on the TV").font(.system(size: 22, weight: .semibold)).tracking(2).textCase(.uppercase).foregroundStyle(dim).padding(.top, 4)
+            GameTVView(state: TVPreviews.state(for: g.id), reactions: [])
+                .frame(width: 600, height: 337.5).clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.18), lineWidth: 2))
+        }
+        .padding(22).frame(width: 660, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.05)))
     }
 
     private func tabButton(_ t: Tab, _ title: String, _ count: String) -> some View {
@@ -235,7 +268,7 @@ struct TVLobby: View {
             if short { Text("Needs \(g.minPlayers)+ players").font(.system(size: 22, weight: .semibold)).foregroundStyle(warn) }
             Spacer(minLength: 0)
         }
-        .padding(22).frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
+        .padding(22).frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(g.picked ? 0.1 : 0.04)))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(g.picked ? gold : Color.clear, lineWidth: 3))
     }

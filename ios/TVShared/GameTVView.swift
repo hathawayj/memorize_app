@@ -70,6 +70,9 @@ struct GameTVView: View {
             if !b.words.isEmpty {
                 FlowLayout(spacing: 16 * s, lineSpacing: 14 * s) { ForEach(Array(b.words.enumerated()), id: \.offset) { _, w in word(w, s) } }
             }
+            if let d = b.drawing, let img = UIImage(data: d) {
+                Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 520 * s).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 18 * s))
+            }
             if !b.headline.isEmpty { Text(b.headline).font(f(54, s)).foregroundStyle(gold).fixedSize(horizontal: false, vertical: true) }
             if !b.options.isEmpty { options(b.options, s) }
             if !b.rows.isEmpty { rows(b.rows, s) }
@@ -157,6 +160,8 @@ struct GameTVView: View {
         switch w.state {
         case .shown: Text(w.text).font(f(50, s)).foregroundStyle(text)
         case .done: Text(w.text).font(f(50, s)).foregroundStyle(gold)
+        case .jumbled: Text(w.text.uppercased()).font(f(50, s)).foregroundStyle(gold).tracking(4 * s)
+                .padding(.horizontal, 12 * s).background(RoundedRectangle(cornerRadius: 10 * s).stroke(gold, lineWidth: 3 * s))
         case .hidden, .glow:
             Text(w.text).font(f(50, s)).foregroundStyle(.clear)
                 .overlay(alignment: .bottom) { Rectangle().fill(w.state == .glow ? gold : dim.opacity(0.6)).frame(height: (w.state == .glow ? 6 : 3) * s) }

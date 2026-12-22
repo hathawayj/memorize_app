@@ -27,11 +27,14 @@ enum ReadingLevel: String, Codable, CaseIterable, Identifiable {
 
 enum GameKind: String, Codable, CaseIterable, Identifiable {
     case blankOut, scramble, whereIsIt, chain, sayIt, discuss, wordScramble
+    case jumble, findFaker, quip, archaic, fakeFact, drawVerse, noSay, ark, bracket, talk
     case fakeVerse, duel, coverMe, remix, lastWord, beatClock
     var id: String { rawValue }
     var title: String {
         switch self {
         case .blankOut: "Blank Out"; case .scramble: "Scramble"; case .wordScramble: "Word Scramble"; case .whereIsIt: "Where Is It?"
+        case .jumble: "Letter Jumble"; case .findFaker: "Find the Faker"; case .quip: "Verse Quip"; case .archaic: "Archaic Words"; case .fakeFact: "Fake Fact"
+        case .drawVerse: "Draw the Verse"; case .noSay: "Say It Without Saying It"; case .ark: "Ark Escape"; case .bracket: "Top Verse Bracket"; case .talk: "Two-Minute Talk"
         case .chain: "Chain Recite"; case .sayIt: "Say It"; case .discuss: "Discuss"
         case .fakeVerse: "Fake Verse"; case .duel: "Verse Duel"; case .coverMe: "Cover Me"
         case .remix: "Say It Your Way"; case .lastWord: "Last Word Standing"; case .beatClock: "Beat the Clock"
@@ -42,6 +45,16 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
         case .blankOut: "Words vanish one at a time. Fill in the missing word."
         case .scramble: "Put the pieces of the verse back in order."
         case .wordScramble: "Every word is its own tile. Put the words back in order, a few at a time."
+        case .jumble: "The letters of a word are mixed up. Unscramble it and the verse makes sense again."
+        case .findFaker: "Everyone but one person sees the verse. Add a word, then find the faker."
+        case .quip: "Funny prompts about scripture scenes. Write the best answer and vote."
+        case .archaic: "A word from the King James Bible. Write a fake meaning, and spot the real one."
+        case .fakeFact: "A scripture question. Write a fake answer, and spot the true one."
+        case .drawVerse: "Draw a verse with no words. Can the others tell which verse it is?"
+        case .noSay: "Give a clue for the verse without using its key words. Can they guess it?"
+        case .ark: "Questions on your verses. Three wrong answers and the flood gets you. Last one aboard wins."
+        case .bracket: "Your verses face off two at a time. Vote until one is the family favorite."
+        case .talk: "Give a one-minute talk on a verse while surprise slides appear. Everyone rates it."
         case .whereIsIt: "Hear the verse, find where it comes from."
         case .chain: "The family says the verse together, a part each."
         case .sayIt: "One person at a time says it from memory."
@@ -56,7 +69,9 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .blankOut: "text.badge.minus"; case .scramble: "arrow.triangle.swap"; case .wordScramble: "textformat.abc"; case .whereIsIt: "magnifyingglass"
+        case .blankOut: "text.badge.minus"; case .scramble: "arrow.triangle.swap"; case .wordScramble: "textformat.abc"
+        case .jumble: "shuffle"; case .findFaker: "person.fill.questionmark"; case .quip: "text.bubble"; case .archaic: "book.closed"; case .fakeFact: "questionmark.bubble"
+        case .drawVerse: "scribble"; case .noSay: "hand.raised"; case .ark: "water.waves"; case .bracket: "trophy"; case .talk: "person.wave.2"; case .whereIsIt: "magnifyingglass"
         case .chain: "link"; case .sayIt: "mic"; case .discuss: "bubble.left.and.bubble.right"
         case .fakeVerse: "theatermasks"; case .duel: "bolt.horizontal"; case .coverMe: "person.2"
         case .remix: "wand.and.stars"; case .lastWord: "person.fill.xmark"; case .beatClock: "timer"
@@ -64,10 +79,13 @@ enum GameKind: String, Codable, CaseIterable, Identifiable {
     }
     /// The fewest people it makes sense with.
     var minPlayers: Int {
-        switch self { case .fakeVerse, .remix: 3; case .duel, .coverMe, .lastWord: 2; default: 1 }
+        switch self {
+        case .fakeVerse, .remix, .findFaker, .quip, .archaic, .fakeFact, .drawVerse: 3
+        case .duel, .coverMe, .lastWord, .noSay, .ark, .talk: 2
+        default: 1 }
     }
     /// Games that need everyone to be reading and typing or tapping on their own phone.
-    var isParty: Bool { switch self { case .fakeVerse, .duel, .coverMe, .remix, .lastWord, .beatClock: true; default: false } }
+    var isParty: Bool { switch self { case .blankOut, .scramble, .wordScramble, .whereIsIt, .chain, .sayIt, .discuss, .jumble: false; default: true } }
     /// Discuss never has points. Chain is a team game by nature.
     var scoreModes: [ScoreMode] {
         switch self { case .discuss: [.off]; case .chain: [.off, .team]; default: ScoreMode.allCases }
@@ -80,7 +98,7 @@ enum GameCategory: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .fill: "Fill the Blanks"; case .order: "Put It in Order"; case .whereIs: "Know Where It Is"
+        case .fill: "Fill the Blanks"; case .order: "Put It in Order"; case .whereIs: "Know the Word"
         case .bluff: "Bluff & Laugh"; case .together: "Together & Face-off"
         }
     }
@@ -95,11 +113,11 @@ enum GameCategory: String, CaseIterable, Identifiable {
 extension GameKind {
     var category: GameCategory {
         switch self {
-        case .blankOut, .beatClock, .lastWord: .fill
-        case .scramble, .wordScramble: .order
-        case .whereIsIt: .whereIs
-        case .fakeVerse, .remix: .bluff
-        case .chain, .coverMe, .duel, .sayIt, .discuss: .together
+        case .blankOut, .beatClock, .lastWord, .jumble: .fill
+        case .scramble, .wordScramble, .chain, .bracket: .order
+        case .whereIsIt, .archaic, .fakeFact, .ark, .discuss: .whereIs
+        case .fakeVerse, .remix, .quip, .findFaker, .drawVerse: .bluff
+        case .coverMe, .duel, .noSay, .talk, .sayIt: .together
         }
     }
 }
@@ -136,7 +154,7 @@ struct Answer: Codable {
 
 /// What one person's phone shows, drawn the same on the host phone and a joined phone.
 struct PlayerScreen: Codable, Equatable {
-    enum Mode: String, Codable { case wait, read, choose, order, type, say, info }
+    enum Mode: String, Codable { case wait, read, choose, order, type, say, info, draw }
     var mode: Mode = .wait
     var title = ""
     var prompt = ""
