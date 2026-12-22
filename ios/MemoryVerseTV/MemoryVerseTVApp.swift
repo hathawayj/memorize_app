@@ -46,6 +46,7 @@ struct TVHome: View {
                 } else {
                     Text("Pick your verses and games on the phone. The board shows here when you start.").font(.system(size: 34)).foregroundStyle(gold)
                 }
+                Text(receiver.diag).font(.system(size: 24)).foregroundStyle(dim.opacity(0.7)).multilineTextAlignment(.center).frame(maxWidth: 1400)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

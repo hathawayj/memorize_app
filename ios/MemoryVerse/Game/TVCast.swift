@@ -96,6 +96,7 @@ extension TVCast: MCSessionDelegate {
                 send(.hello("MemoryVerse")); push(force: true)
             case .notConnected:
                 if connected == peerID.displayName { connected = nil; message = "The Apple TV disconnected." }
+                else if connected == nil, target == peerID { target = nil; message = "Couldn't connect to \(peerID.displayName). Make sure the phone and TV are on the same Wi-Fi, and that MemoryVerse is open on the TV." }
             default: break
             }
         }
