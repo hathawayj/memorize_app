@@ -109,10 +109,11 @@ struct TVLobby: View {
     let actions: LobbyActions
     @ObservedObject var prefs: MusicPrefs
     let music: TVMusic
+    @ObservedObject private var engine = GameEngine.shared
     private let text = Color(hex: 0xE8E4DC), dim = Color(hex: 0xA39D93), gold = Color(hex: 0xD2AB61), warn = Color(hex: 0xE5806B)
     @FocusState private var focused: String?
-    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : (ProcessInfo.processInfo.arguments.contains("-tvMusic") ? .music : .games))
-    enum Tab { case games, verses, players, music }
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-tvVerses") ? .verses : (ProcessInfo.processInfo.arguments.contains("-tvPlayers") ? .players : (ProcessInfo.processInfo.arguments.contains("-tvMusic") ? .music : (ProcessInfo.processInfo.arguments.contains("-tvSettings") ? .settings : .games)))
+    enum Tab { case games, verses, players, music, settings }
     @State private var category = ""
     @State private var lastGame = ""
     /// The menu groups, in the order the phone sent the games.
@@ -144,6 +145,7 @@ struct TVLobby: View {
                 tabButton(.players, "Players", "\(state.seats.filter(\.playing).count) playing")
                 tabButton(.music, "Music", prefs.mode == .off ? "off" : (prefs.mode == .auto ? "auto" : "\(prefs.playlist.count) songs"))
                 Spacer()
+                tabButton(.settings, "Settings", "")
             }.focusSection()
             switch tab {
             case .games:
@@ -179,6 +181,7 @@ struct TVLobby: View {
                     }
                 }.focusSection()
             case .music: musicPage
+            case .settings: settingsPage
             case .players:
                 if state.seats.isEmpty { Text("Nobody yet. Players join from MemoryVerse › Games › Join a game, code \(state.code).").font(.system(size: 30)).foregroundStyle(dim) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 28) {
@@ -202,15 +205,16 @@ struct TVLobby: View {
             case "tab-Verses": tab = .verses
             case "tab-Players": tab = .players
             case "tab-Music": tab = .music
+            case "tab-Settings": tab = .settings
             default: if f.hasPrefix("cat-") { category = String(f.dropFirst(4)) }
             }
         }
-        .onExitCommand { if prefs.previewing != nil { music.stopPreview() } else { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : (tab == .players ? "tab-Players" : "tab-Music")) } }
+        .onExitCommand { if prefs.previewing != nil { music.stopPreview() } else { focused = tab == .games ? "tab-Games" : (tab == .verses ? "tab-Verses" : (tab == .players ? "tab-Players" : (tab == .music ? "tab-Music" : "tab-Settings"))) } }
         .onPlayPauseCommand {
             if tab == .music, let f = focused, f.hasPrefix("song-") { music.preview(String(f.dropFirst(5))) }
             else if state.canStart { actions.start() }
         }
-        .onAppear { focused = tab == .music ? "song-\(TVSong.hymns[0].id)" : state.menu.first?.id; lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
+        .onAppear { focused = tab == .music ? "song-\(TVSong.hymns[0].id)" : (tab == .settings ? "set-music-0" : state.menu.first?.id); lastGame = state.menu.first?.id ?? ""; category = categories.first?.title ?? "" }
     }
 
     /// The rules and a picture of the game, shown beside the menu while a game is highlighted.
@@ -283,6 +287,61 @@ struct TVLobby: View {
             }.focusSection()
             Text("Hymn tunes: public-domain settings from the Mutopia Project, played by a synthesised harp (How Firm a Foundation: CC BY-SA 2.0, credited to Mutopia). Loops made for MemoryVerse. Click to add to your playlist, press ▶︎ on a song to hear it.")
                 .font(.system(size: 20)).foregroundStyle(dim.opacity(0.8))
+        }
+    }
+
+    // MARK: Settings
+
+    private var isDev: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+    private var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "1.0") (\(i?["CFBundleVersion"] as? String ?? "1"))" + (isDev ? " · dev build" : "")
+    }
+
+    private func setting(_ title: String, _ note: String, _ id: String, options: [(String, Bool)], pick: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 32, weight: .semibold)).foregroundStyle(text)
+                Text(note).font(.system(size: 22)).foregroundStyle(dim)
+            }
+            Spacer()
+            ForEach(Array(options.enumerated()), id: \.offset) { i, o in
+                Button { pick(i) } label: {
+                    Text(o.0).font(.system(size: 28, weight: o.1 ? .bold : .regular)).foregroundStyle(o.1 ? gold : text).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 26).padding(.vertical, 12)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(o.1 ? 0.12 : 0.04)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(o.1 ? gold : Color.clear, lineWidth: 3))
+                }.buttonStyle(MenuCardStyle()).focused($focused, equals: "\(id)-\(i)")
+            }
+        }
+        .padding(.horizontal, 28).padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.04)))
+    }
+
+    private var settingsPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            setting("Music", "What plays behind the game", "set-music", options: MusicPrefs.Mode.allCases.map { ($0 == .auto ? "Auto" : ($0 == .playlist ? "Playlist" : "Off"), prefs.mode == $0) }) { prefs.mode = MusicPrefs.Mode.allCases[$0] }.focusSection()
+            setting("Volume", "Keep it low enough to talk over", "set-vol", options: MusicPrefs.Volume.allCases.map { ($0.title, prefs.volume == $0) }) { prefs.volume = MusicPrefs.Volume.allCases[$0] }.focusSection()
+            setting("Rules card", "Show a quick “how this works” before each game", "set-rules", options: [("On", engine.showRules), ("Off", !engine.showRules)]) {
+                engine.showRules = $0 == 0; UserDefaults.standard.set(engine.showRules, forKey: "mv.game.rules") }.focusSection()
+            setting("Move on by itself", "After each answer, go to the next round without a click", "set-auto", options: [("Off", !engine.autoAdvance), ("On", engine.autoAdvance)]) {
+                engine.autoAdvance = $0 == 1; UserDefaults.standard.set(engine.autoAdvance, forKey: "mv.tv.auto"); UserDefaults.standard.set(engine.autoAdvance, forKey: "mv.game.auto") }.focusSection()
+            setting("Start fresh", "Back to the starting games, verses and music", "set-reset", options: [("Reset choices", false)]) {
+                _ in for k in ["mv.tv.plan", "mv.tv.auto", "mv.game.auto", "mv.game.rules", "mv.tv.music.mode", "mv.tv.music.volume", "mv.tv.music.playlist"] { UserDefaults.standard.removeObject(forKey: k) }
+                engine.showRules = true; engine.autoAdvance = false
+                prefs.mode = .auto; prefs.volume = .medium; prefs.playlist = Set(TVSong.hymns.prefix(6).map(\.id))
+                engine.plan = [.blankOut, .whereIsIt, .fakeVerse, .jumble] }.focusSection()
+            VStack(alignment: .leading, spacing: 6) {
+                Text("MemoryVerse for Apple TV \(version)").font(.system(size: 24, weight: .semibold)).foregroundStyle(dim)
+                Text("Join code tonight: \(state.code). Scripture is the King James Version. Music: Mutopia Project hymn settings, harp sounds made for this app.")
+                    .font(.system(size: 22)).foregroundStyle(dim.opacity(0.8))
+            }.padding(.horizontal, 28).padding(.top, 6)
         }
     }
 

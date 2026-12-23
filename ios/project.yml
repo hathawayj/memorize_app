@@ -64,6 +64,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
+      configs:
+        Debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
     dependencies:
       - target: MemoryVerseWidgets
   MemoryVerseWidgets:
@@ -119,6 +122,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+      configs:
+        Debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image Dev"
 schemes:
   MemoryVerse:
     build:
