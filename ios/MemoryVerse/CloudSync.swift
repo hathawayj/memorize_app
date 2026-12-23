@@ -194,11 +194,11 @@ final class CloudSync: ObservableObject {
     }
 
     func stopSharing(_ owned: OwnedShare) async {
-        do {
-            let id = CKRecord.ID(recordName: owned.id, zoneID: zoneID)
-            _ = try await privateDB.modifyRecords(saving: [], deleting: [id])
-            model?.updateProfile { $0.shares.removeAll { $0.id == owned.id } }
-        } catch { status = .failed(describe(error)) }
+        // Forget it on this phone first, and remember that it was stopped, so it can't come back from another copy.
+        model?.updateProfile { $0.shares.removeAll { $0.id == owned.id }; if !$0.removedShares.contains(owned.id) { $0.removedShares.append(owned.id) } }
+        // Then delete it from iCloud. It may not be there at all (an old attempt that never connected), and that's fine.
+        let id = CKRecord.ID(recordName: owned.id, zoneID: zoneID)
+        _ = try? await privateDB.modifyRecords(saving: [], deleting: [id])
     }
 
     /// "Always share my week": refresh the snapshot of every live share. Recipients see the new version next time they open it.

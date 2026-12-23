@@ -83,6 +83,8 @@ struct Profile: Codable, Identifiable, Hashable {
     /// Removed card ids with the time they were removed, so a removal wins over an older copy on another device.
     var removed: [String: Double] = [:]
     var shares: [OwnedShare] = []
+    /// Shares the owner stopped, so a copy of the profile from another device or iCloud can't bring them back.
+    var removedShares: [String] = []
     /// A practice box with simulated history, so someone can see how the app fills. Never synced, shared, or played with.
     var isExample = false
 
@@ -100,6 +102,7 @@ struct Profile: Codable, Identifiable, Hashable {
         updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
         removed = try c.decodeIfPresent([String: Double].self, forKey: .removed) ?? [:]
         shares = try c.decodeIfPresent([OwnedShare].self, forKey: .shares) ?? []
+        removedShares = try c.decodeIfPresent([String].self, forKey: .removedShares) ?? []
         isExample = try c.decodeIfPresent(Bool.self, forKey: .isExample) ?? false
     }
 
@@ -182,7 +185,10 @@ extension Profile {
         result.removed = removed
         // Position in the hand and the share list belong to this device.
         result.handIndex = handIndex; result.handDay = handDay
-        result.shares = shares.count >= other.shares.count ? shares : other.shares
+        let gone = Set(removedShares).union(other.removedShares)
+        var seenShares = Set<String>()
+        result.shares = (shares + other.shares).filter { !gone.contains($0.id) && seenShares.insert($0.id).inserted }
+        result.removedShares = Array(gone).sorted()
         result.updatedAt = max(updatedAt, other.updatedAt)
         return result
     }
