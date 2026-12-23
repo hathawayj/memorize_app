@@ -25,7 +25,7 @@ targets:
     info:
       path: MemoryVerse/Info.plist
       properties:
-        CFBundleDisplayName: MemoryVerse
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UILaunchScreen: {}
         UIAppFonts: [SortsMillGoudy-Regular.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -61,12 +61,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse
+        APP_DISPLAY_NAME: MemoryVerse
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
       configs:
+        # Builds from Xcode are a separate app (own bundle id, name, icon and App Group), so they sit beside the TestFlight one.
         Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.dev
+          APP_DISPLAY_NAME: MemoryVerse Dev
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDev
+          CODE_SIGN_ENTITLEMENTS: Config/MemoryVerse-Dev.entitlements
     dependencies:
       - target: MemoryVerseWidgets
   MemoryVerseWidgets:
@@ -78,7 +83,7 @@ targets:
     info:
       path: MemoryVerseWidgets/Info.plist
       properties:
-        CFBundleDisplayName: MemoryVerse
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UIAppFonts: [SortsMillGoudy-Regular.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -89,8 +94,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.widgets
+        APP_DISPLAY_NAME: MemoryVerse
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.dev.widgets
+          APP_DISPLAY_NAME: MemoryVerse Dev
+          CODE_SIGN_ENTITLEMENTS: Config/MemoryVerseWidgets-Dev.entitlements
   MemoryVerseTV:
     type: application
     platform: tvOS
@@ -112,7 +123,7 @@ targets:
     info:
       path: MemoryVerseTV/Info.plist
       properties:
-        CFBundleDisplayName: MemoryVerse
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         UIAppFonts: [SortsMillGoudy-Regular.ttf]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: MemoryVerse runs family game night on this TV and finds phones on your Wi-Fi that want to join. Nothing leaves your home network.
@@ -120,11 +131,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse
+        APP_DISPLAY_NAME: MemoryVerse
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
       configs:
         Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.hathawayj.memoryverse.dev
+          APP_DISPLAY_NAME: MemoryVerse Dev
           ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image Dev"
 schemes:
   MemoryVerse:

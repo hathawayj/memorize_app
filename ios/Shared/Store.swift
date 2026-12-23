@@ -3,7 +3,12 @@ import WidgetKit
 
 /// One JSON file in the shared App Group container. The app and the widgets both read and write it.
 enum Persistence {
+    #if DEBUG
+    /// Builds from Xcode keep their own data, apart from the TestFlight app's.
+    static let groupID = "group.io.hathawayj.memoryverse.dev"
+    #else
     static let groupID = "group.io.hathawayj.memoryverse"
+    #endif
 
     static var url: URL {
         let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
