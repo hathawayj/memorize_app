@@ -25,6 +25,11 @@ for f in glob.glob(dst + "/*.png"):
 base = f"{ROOT}/MemoryVerseTV/Assets.xcassets"
 src = f"{base}/App Icon & Top Shelf Image.brandassets"; dst = f"{base}/App Icon & Top Shelf Image Dev.brandassets"
 shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
+# Stack names must differ from the plain icon's, or the asset compiler can't tell the two apart.
+for size in ("Large", "Small"):
+    os.rename(f"{dst}/App Icon - {size}.imagestack", f"{dst}/App Icon Dev - {size}.imagestack")
+c = open(f"{dst}/Contents.json").read().replace("App Icon - ", "App Icon Dev - ")
+open(f"{dst}/Contents.json", "w").write(c)
 for f in glob.glob(dst + "/**/front*.png", recursive=True):
     im = Image.open(f).convert("RGBA"); w, h = im.size
     out = band(Image.new("RGBA", (w, h), (0, 0, 0, 0)), 0.2)
